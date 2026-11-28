@@ -160,4 +160,6 @@
     <string name="condition_rain_fzra">Lluvia y lluvia helada</string>
     <string name="condition_snow_fzra">Nieve y lluvia helada</string>
     <string name="condition_windy">%1$s y viento</string>
+    <string name="update_downloaded">Se descargó una actualización.</string>
+    <string name="update_restart">Reiniciar</string>
 </resources>

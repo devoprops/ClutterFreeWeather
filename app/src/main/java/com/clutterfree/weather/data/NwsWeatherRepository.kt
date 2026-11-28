@@ -45,7 +45,6 @@ class NwsWeatherRepository(
             return SearchResult.Failed(WEATHER_UNAVAILABLE)
         }
         store.writePlace(place)
-        store.clearSnapshot()
         return SearchResult.Found(place)
     }
 
@@ -57,7 +56,6 @@ class NwsWeatherRepository(
         val place = store.readSaved().firstOrNull { it.displayName == displayName } ?: return null
         if (store.readPlace()?.displayName == displayName) return place
         store.writePlace(place)
-        store.clearSnapshot()
         return place
     }
 

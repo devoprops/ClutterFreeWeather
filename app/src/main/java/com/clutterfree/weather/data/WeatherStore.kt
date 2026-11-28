@@ -72,10 +72,6 @@ class WeatherStore(private val directory: File) {
         true
     }
 
-    fun clearSnapshot() = synchronized(lock) {
-        File(directory, SNAPSHOT_FILE).delete()
-    }
-
     private fun readSnapshotFile(): WeatherSnapshot? {
         val file = File(directory, SNAPSHOT_FILE)
         if (!file.exists()) return null
@@ -165,8 +161,8 @@ class WeatherStore(private val directory: File) {
         val legacyGraph = GraphSettings(
             temperature = json.optBoolean("showTemperature", true),
             rainChance = json.optBoolean("showRainChance", true),
-            humidity = json.optBoolean("showHumidity", false),
-            wind = json.optBoolean("showWind", false),
+            humidity = json.optBoolean("showHumidity", true),
+            wind = json.optBoolean("showWind", true),
             dewpoint = json.optBoolean("showDewpoint", false),
         )
         val storedDetails = json.optJSONArray("details")
@@ -176,11 +172,13 @@ class WeatherStore(private val directory: File) {
             val known = json.optJSONArray("knownDetails")?.let(::detailItems) ?: LEGACY_DETAILS
             detailItems(storedDetails) + DetailItem.entries.filter { it !in known }
         }
+        val firstSeriesDefaults = json.optInt("graphDefault", 0) < GRAPH_DEFAULT
+        fun GraphSettings.withSeriesDefaults() = if (firstSeriesDefaults) copy(humidity = true, wind = true) else this
         return HomeSettings(
             cardOrder = order,
-            todayGraph = graph(json.optJSONObject("todayGraph"), legacyGraph),
-            hourlyGraph = graph(json.optJSONObject("hourlyGraph"), legacyGraph),
-            extendedGraph = graph(json.optJSONObject("extendedGraph"), legacyGraph),
+            todayGraph = graph(json.optJSONObject("todayGraph"), legacyGraph).withSeriesDefaults(),
+            hourlyGraph = graph(json.optJSONObject("hourlyGraph"), legacyGraph).withSeriesDefaults(),
+            extendedGraph = graph(json.optJSONObject("extendedGraph"), legacyGraph).withSeriesDefaults(),
             details = details,
             extendedVisibleDays = json.optInt("extendedVisibleDays", AppConfig.EXTENDED_VISIBLE_DAYS)
                 .coerceIn(AppConfig.EXTENDED_DAY_MIN, AppConfig.EXTENDED_DAY_MAX),
@@ -224,6 +222,7 @@ class WeatherStore(private val directory: File) {
         .put("extendedVisibleDays", home.extendedVisibleDays)
         .put("radarMiles", home.radarMiles)
         .put("chartOrientation", home.chartOrientation.name)
+        .put("graphDefault", GRAPH_DEFAULT)
         .put("suggestClosest", home.suggestClosest)
 
     private fun place(json: JSONObject): Place = Place(
@@ -396,6 +395,7 @@ class WeatherStore(private val directory: File) {
     private companion object {
         const val PLACE_FILE = "place.json"
         const val SNAPSHOT_FILE = "snapshot.json"
+        const val GRAPH_DEFAULT = 1
 
         /** Detail items that existed before the stored file listed which items it knew about. */
         val LEGACY_DETAILS = setOf(

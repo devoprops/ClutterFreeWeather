@@ -91,11 +91,24 @@ class ForecastMathTest {
     }
 
     @Test
-    fun moonPhaseBucketsFollowTheSynodicMonth() {
+    fun newAndFullLastOneLocalDayAndTheOtherPhasesFillTheMonth() {
+        val zone = ZoneId.of("America/Chicago")
         val epoch = Instant.parse("2000-01-06T18:14:00Z")
 
-        assertEquals(MoonPhase.NEW, moonPhase(epoch))
-        assertEquals(MoonPhase.FULL, moonPhase(epoch.plus(Duration.ofHours(14 * 24 + 19))))
+        assertEquals(MoonPhase.NEW, moonPhase(epoch, ZoneOffset.UTC))
+        assertEquals(MoonPhase.FULL, moonPhase(epoch.plus(Duration.ofHours(14 * 24 + 19)), ZoneOffset.UTC))
+        assertEquals(MoonPhase.WAXING_GIBBOUS, moonPhase(Instant.parse("2000-01-20T12:00:00Z"), ZoneOffset.UTC))
+        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(Instant.parse("2000-01-22T12:00:00Z"), ZoneOffset.UTC))
+
+        assertEquals(MoonPhase.NEW, moonPhase(noon(LocalDate.of(2026, 11, 9), zone), zone))
+        assertEquals(MoonPhase.WAXING_CRESCENT, moonPhase(noon(LocalDate.of(2026, 11, 12), zone), zone))
+        assertEquals(MoonPhase.FIRST_QUARTER, moonPhase(noon(LocalDate.of(2026, 11, 17), zone), zone))
+        assertEquals(MoonPhase.WAXING_GIBBOUS, moonPhase(noon(LocalDate.of(2026, 11, 23), zone), zone))
+        assertEquals(MoonPhase.FULL, moonPhase(noon(LocalDate.of(2026, 11, 24), zone), zone))
+        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(noon(LocalDate.of(2026, 11, 25), zone), zone))
+        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(noon(LocalDate.of(2026, 11, 27), zone), zone))
+        assertEquals(MoonPhase.LAST_QUARTER, moonPhase(noon(LocalDate.of(2026, 11, 30), zone), zone))
+        assertEquals(MoonPhase.WANING_CRESCENT, moonPhase(noon(LocalDate.of(2026, 12, 5), zone), zone))
     }
 
     @Test
@@ -235,6 +248,9 @@ class ForecastMathTest {
         assertTrue(merged[1].extended)
         assertEquals("https://api.weather.gov/icons/land/day/rain", merged[1].daytime?.iconUrl)
     }
+
+    private fun noon(date: LocalDate, zone: ZoneId): Instant =
+        date.atTime(AppConfig.NOON_HOUR, 0).atZone(zone).toInstant()
 
     private fun alert(id: String, severity: String, onset: Instant? = null, ends: Instant? = null) = WeatherAlert(
         id = id,

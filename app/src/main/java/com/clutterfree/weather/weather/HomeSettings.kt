@@ -21,8 +21,8 @@ data class GraphSettings(
     val visible: Boolean = true,
     val temperature: Boolean = true,
     val rainChance: Boolean = true,
-    val humidity: Boolean = false,
-    val wind: Boolean = false,
+    val humidity: Boolean = true,
+    val wind: Boolean = true,
     val dewpoint: Boolean = false,
 )
 

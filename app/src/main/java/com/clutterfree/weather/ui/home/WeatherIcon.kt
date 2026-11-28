@@ -63,7 +63,7 @@ fun WeatherIcon(
         val sun = sunTimes(at.atZone(zone).toLocalDate(), latitude, longitude, zone)
         sun != null && iconDarken(at, sun)
     }
-    val phase = remember(at) { moonPhase(at) }
+    val phase = remember(at, zone) { moonPhase(at, zone) }
     val overlayMoon = parsed.night && drawable != null
 
     Box(modifier.semantics { this.contentDescription = description }) {

@@ -45,8 +45,12 @@ class ForecastWidgetWorker(
             NwsWeatherRepository(applicationContext.filesDir).refresh()
         }
         updateWeatherWidgets(applicationContext)
-        return when (result) {
-            is RefreshResult.Failed -> Result.retry()
+        val waiting = withContext(Dispatchers.IO) {
+            val store = WeatherStore(applicationContext.filesDir)
+            store.readPlace() != null && store.readSnapshot() == null
+        }
+        return when {
+            result is RefreshResult.Failed || waiting -> Result.retry()
             else -> Result.success()
         }
     }
@@ -78,7 +82,7 @@ object WidgetRefresh {
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             IMMEDIATE,
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.REPLACE,
             request,
         )
     }

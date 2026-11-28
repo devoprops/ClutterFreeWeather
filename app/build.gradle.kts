@@ -15,8 +15,8 @@ android {
         applicationId = "com.devoprop.clutterfreeweather"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.2.0"
+        versionCode = 9
+        versionName = "0.2.2"
     }
 
     buildTypes {
@@ -52,6 +52,7 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.play.app.update)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

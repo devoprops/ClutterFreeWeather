@@ -13,7 +13,6 @@ import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +71,7 @@ import com.clutterfree.weather.weather.parseIconUrl
 import com.clutterfree.weather.weather.widgetModel
 import com.clutterfree.weather.weather.withDaylight
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -165,15 +165,22 @@ fun updateWeatherWidgets(context: Context) {
     WidgetReload.poke()
     val appContext = context.applicationContext
     WidgetReload.scope.launch {
-        listOf(WeatherWidget() to WeatherWidget::class.java, CurrentWidget() to CurrentWidget::class.java)
-            .forEach { (widget, type) ->
+        val widgets = listOf(WeatherWidget() to WeatherWidget::class.java, CurrentWidget() to CurrentWidget::class.java)
+        repeat(8) { attempt ->
+            val stamp = System.nanoTime()
+            var found = false
+            widgets.forEach { (widget, type) ->
                 GlanceAppWidgetManager(appContext).getGlanceIds(type).forEach { id ->
+                    found = true
                     updateAppWidgetState(appContext, id) { prefs ->
-                        prefs[widgetReloadKey] = System.nanoTime()
+                        prefs[widgetReloadKey] = stamp
                     }
                     widget.update(appContext, id)
                 }
             }
+            if (found || attempt == 7) return@launch
+            delay(250)
+        }
     }
     val manager = AppWidgetManager.getInstance(appContext)
     listOf(WeatherWidgetReceiver::class.java, CurrentWidgetReceiver::class.java).forEach { type ->
@@ -220,8 +227,8 @@ class WidgetBootReceiver : BroadcastReceiver() {
 private fun currentFace(): WidgetFaceState {
     val reload by WidgetReload.generation.collectAsState()
     val stamped = currentState(widgetReloadKey)
-    val context = LocalContext.current
-    return remember(reload, stamped) { readWidget(context) }
+    if (reload < 0 || stamped == Long.MIN_VALUE) return readWidget(LocalContext.current)
+    return readWidget(LocalContext.current)
 }
 
 private data class WidgetFaceState(

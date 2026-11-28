@@ -160,4 +160,6 @@
     <string name="condition_rain_fzra">Rain and freezing rain</string>
     <string name="condition_snow_fzra">Snow and freezing rain</string>
     <string name="condition_windy">%1$s, windy</string>
+    <string name="update_downloaded">An update has been downloaded.</string>
+    <string name="update_restart">Restart</string>
 </resources>

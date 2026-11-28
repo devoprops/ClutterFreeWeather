@@ -68,6 +68,33 @@ class WeatherStoreTest {
     }
 
     @Test
+    fun graphsStartWithTemperaturePrecipHumidityAndWind() {
+        val fresh = GraphSettings()
+        assertTrue(fresh.temperature)
+        assertTrue(fresh.rainChance)
+        assertTrue(fresh.humidity)
+        assertTrue(fresh.wind)
+        assertFalse(fresh.dewpoint)
+
+        val directory = Files.createTempDirectory("weather-store-graph-default").toFile()
+        java.io.File(directory, "place.json").writeText(
+            """{"home": {"todayGraph": {"humidity": false, "wind": false}, "hourlyGraph": {"temperature": false}}, "place": null}""",
+        )
+        val store = WeatherStore(directory)
+        val home = store.readHome()
+        listOf(home.todayGraph, home.hourlyGraph, home.extendedGraph).forEach { graph ->
+            assertTrue(graph.humidity)
+            assertTrue(graph.wind)
+            assertTrue(graph.rainChance)
+        }
+        assertFalse(home.hourlyGraph.temperature)
+
+        store.writeHome(home.copy(todayGraph = home.todayGraph.copy(humidity = false)))
+        assertFalse(store.readHome().todayGraph.humidity)
+        assertTrue(store.readHome().todayGraph.wind)
+    }
+
+    @Test
     fun olderGraphFlagsApplyToEveryCard() {
         val directory = Files.createTempDirectory("weather-store-flags").toFile()
         java.io.File(directory, "place.json").writeText(

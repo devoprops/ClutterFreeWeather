@@ -146,11 +146,18 @@ fun iconDarken(time: Instant, sun: SunTimes): Boolean {
     return morning || evening
 }
 
-fun moonPhase(time: Instant): MoonPhase {
-    val days = (time.epochSecond - NEW_MOON_EPOCH.epochSecond) / Measures.SECONDS_PER_DAY
+fun moonPhase(time: Instant, zone: ZoneId): MoonPhase {
+    val date = time.atZone(zone).toLocalDate()
+    val days = (time.toEpochMilli() - NEW_MOON_EPOCH.toEpochMilli()) / Measures.MILLIS_PER_DAY
+    val lunation = floor(days / SYNODIC_MONTH_DAYS).toLong()
+    for (index in lunation - 1..lunation + 1) {
+        if (moonInstant(index.toDouble()).atZone(zone).toLocalDate() == date) return MoonPhase.NEW
+        if (moonInstant(index.toDouble() + 0.5).atZone(zone).toLocalDate() == date) return MoonPhase.FULL
+    }
     val age = positiveModulo(days, SYNODIC_MONTH_DAYS)
-    val index = (age / SYNODIC_MONTH_DAYS * 8.0).toInt().coerceIn(0, 7)
-    return MoonPhase.entries[index]
+    val index = (age / (SYNODIC_MONTH_DAYS / INTERMEDIATE_PHASES.size)).toInt()
+        .coerceIn(0, INTERMEDIATE_PHASES.lastIndex)
+    return INTERMEDIATE_PHASES[index]
 }
 
 fun civilDays(
@@ -408,3 +415,18 @@ private val SEVERITY_RANK = listOf("extreme", "severe", "moderate", "minor")
 private val NEW_MOON_EPOCH: Instant = Instant.parse("2000-01-06T18:14:00Z")
 
 private const val SYNODIC_MONTH_DAYS = 29.530588853
+
+private val INTERMEDIATE_PHASES = arrayOf(
+    MoonPhase.WAXING_CRESCENT,
+    MoonPhase.FIRST_QUARTER,
+    MoonPhase.WAXING_GIBBOUS,
+    MoonPhase.WANING_GIBBOUS,
+    MoonPhase.LAST_QUARTER,
+    MoonPhase.WANING_CRESCENT,
+)
+
+private fun moonInstant(lunation: Double): Instant {
+    val millis = NEW_MOON_EPOCH.toEpochMilli() +
+        (lunation * SYNODIC_MONTH_DAYS * Measures.MILLIS_PER_DAY).roundToLong()
+    return Instant.ofEpochMilli(millis)
+}
