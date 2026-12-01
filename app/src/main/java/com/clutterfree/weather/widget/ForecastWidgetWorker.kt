@@ -24,6 +24,10 @@ class ForecastWidgetWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        if (inputData.getBoolean(WidgetRefresh.REDRAW, false)) {
+            updateWeatherWidgets(applicationContext)
+            return Result.success()
+        }
         if (inputData.getBoolean(WidgetRefresh.SEEK, false)) {
             val attempt = inputData.getInt(WidgetRefresh.ATTEMPT, 1)
             val stored = withContext(Dispatchers.IO) {
@@ -59,20 +63,32 @@ class ForecastWidgetWorker(
 object WidgetRefresh {
     const val SEEK = "seek"
     const val ATTEMPT = "attempt"
+    const val REDRAW = "redraw"
 
     private const val PERIODIC = "saved-place-forecast"
     private const val IMMEDIATE = "saved-place-forecast-now"
     private const val SEEK_WORK = "saved-place-seek"
+    private const val REDRAW_WORK = "saved-place-redraw"
 
     fun schedule(context: Context) {
+        val manager = WorkManager.getInstance(context)
         val request = PeriodicWorkRequestBuilder<ForecastWidgetWorker>(
             AppConfig.WIDGET_REFRESH_MINUTES,
             TimeUnit.MINUTES,
         ).setConstraints(connected()).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        manager.enqueueUniquePeriodicWork(
             PERIODIC,
             ExistingPeriodicWorkPolicy.KEEP,
             request,
+        )
+        val redraw = PeriodicWorkRequestBuilder<ForecastWidgetWorker>(
+            AppConfig.WIDGET_REDRAW_MINUTES,
+            TimeUnit.MINUTES,
+        ).setInputData(workDataOf(REDRAW to true)).build()
+        manager.enqueueUniquePeriodicWork(
+            REDRAW_WORK,
+            ExistingPeriodicWorkPolicy.KEEP,
+            redraw,
         )
     }
 
@@ -117,6 +133,7 @@ object WidgetRefresh {
     fun cancel(context: Context) {
         val manager = WorkManager.getInstance(context)
         manager.cancelUniqueWork(PERIODIC)
+        manager.cancelUniqueWork(REDRAW_WORK)
         manager.cancelUniqueWork(IMMEDIATE)
         cancelSeek(context)
     }

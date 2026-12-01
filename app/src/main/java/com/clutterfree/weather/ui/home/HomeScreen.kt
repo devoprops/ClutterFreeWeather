@@ -67,6 +67,7 @@ import com.devoprop.clutterfreeweather.R
 import com.clutterfree.weather.data.CoarseLocation
 import com.clutterfree.weather.data.UsPlace
 import com.clutterfree.weather.data.UsPlaceIndex
+import com.clutterfree.weather.data.inUnitedStates
 import com.clutterfree.weather.ui.DateFormats
 import com.clutterfree.weather.ui.theme.ClutterFreeWeatherTheme
 import com.clutterfree.weather.ui.theme.Dimens
@@ -125,6 +126,8 @@ fun HomeScreen(repository: WeatherRepository) {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(Instant.now()) }
+    var startupFinished by remember { mutableStateOf(false) }
     var placeIndex by remember { mutableStateOf<UsPlaceIndex?>(null) }
     var showAlertList by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -134,13 +137,20 @@ fun HomeScreen(repository: WeatherRepository) {
     val outside = stringResource(R.string.outside_coverage)
     val context = LocalContext.current
     val coarse = remember(context) { CoarseLocation(context) }
+    val unitedStates = remember(context) { inUnitedStates(context) }
     var device by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var pendingNearest by remember { mutableStateOf(false) }
     val locationDenied = stringResource(R.string.device_location_denied)
     val locationUnavailable = stringResource(R.string.device_location_unavailable)
     val suggestions = remember(query, placeIndex) { placeIndex?.suggest(query).orEmpty() }
-    val closer = remember(device, place, placeIndex) {
+    val coveredDevice = remember(device, placeIndex, unitedStates) {
+        if (!unitedStates) return@remember null
         val fix = device ?: return@remember null
+        val index = placeIndex ?: return@remember null
+        fix.takeIf { index.nearestInCountry(fix.first, fix.second) != null }
+    }
+    val closer = remember(coveredDevice, place, placeIndex) {
+        val fix = coveredDevice ?: return@remember null
         val current = place ?: return@remember null
         placeIndex?.closer(
             latitude = fix.first,
@@ -150,9 +160,9 @@ fun HomeScreen(repository: WeatherRepository) {
             currentLongitude = current.longitude,
         )
     }
-    val nearestPlace = remember(device, placeIndex) {
-        val fix = device ?: return@remember null
-        placeIndex?.nearest(fix.first, fix.second)
+    val nearestPlace = remember(coveredDevice, placeIndex) {
+        val fix = coveredDevice ?: return@remember null
+        placeIndex?.nearestInCountry(fix.first, fix.second)
     }
     val stationCode = if (nearestPlace?.label == place?.displayName) snapshot?.observation?.stationId else null
 
@@ -218,17 +228,18 @@ fun HomeScreen(repository: WeatherRepository) {
     }
 
     fun chooseNearest(fix: Pair<Double, Double>) {
+        if (!unitedStates) return
         val index = placeIndex
         if (index == null) {
             pendingNearest = true
             return
         }
-        val nearest = index.nearest(fix.first, fix.second)
-        if (nearest != null) selectPlace(nearest) else status = locationUnavailable
+        val nearest = index.nearestInCountry(fix.first, fix.second)
+        if (nearest != null) selectPlace(nearest) else status = outside
     }
 
     fun useFix(selectNearest: Boolean) {
-        if (busy) return
+        if (!unitedStates || busy) return
         val ticket = generation.get()
         scope.launch {
             val fix = withContext(Dispatchers.IO) { coarse.read() }
@@ -257,7 +268,7 @@ fun HomeScreen(repository: WeatherRepository) {
     }
 
     fun readDevice() {
-        if (!coarse.permitted()) return
+        if (!unitedStates || !coarse.permitted()) return
         scope.launch {
             val fix = withContext(Dispatchers.IO) { coarse.read() } ?: return@launch
             device = fix
@@ -289,6 +300,7 @@ fun HomeScreen(repository: WeatherRepository) {
     }
 
     LaunchedEffect(Unit) {
+        try {
         ensureExtended()
         readDevice()
         placeIndex = withContext(Dispatchers.IO) {
@@ -335,6 +347,9 @@ fun HomeScreen(repository: WeatherRepository) {
             apply(loaded.first, loaded.second)
         }
         if (ticket == generation.get()) refreshing = false
+        } finally {
+            startupFinished = true
+        }
     }
 
     fun submit() {
@@ -432,15 +447,13 @@ fun HomeScreen(repository: WeatherRepository) {
     val currentSnapshot = rememberUpdatedState(snapshot)
     val currentPlace = rememberUpdatedState(place)
     val currentRefreshing = rememberUpdatedState(refreshing)
+    val currentStartup = rememberUpdatedState(startupFinished)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
-        var opened = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event != Lifecycle.Event.ON_START) return@LifecycleEventObserver
-            if (!opened) {
-                opened = true
-                return@LifecycleEventObserver
-            }
+            if (event != Lifecycle.Event.ON_RESUME) return@LifecycleEventObserver
+            if (!currentStartup.value) return@LifecycleEventObserver
+            now = Instant.now()
             updateWeatherWidgets(widgetContext)
             if (currentPlace.value == null) {
                 if (widgetsPlaced(widgetContext)) WidgetRefresh.startSeek(widgetContext)
@@ -453,6 +466,13 @@ fun HomeScreen(repository: WeatherRepository) {
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(Duration.ofMinutes(AppConfig.TEMPERATURE_STEP_MINUTES).toMillis())
+            now = Instant.now()
+            if (widgetsPlaced(widgetContext)) updateWeatherWidgets(widgetContext)
+        }
     }
     LaunchedEffect(place?.displayName) {
         if (place == null) return@LaunchedEffect
@@ -491,12 +511,12 @@ fun HomeScreen(repository: WeatherRepository) {
 
     HomeContent(
         place = place,
-        device = device,
+        device = coveredDevice,
         snapshot = snapshot,
         extendedDays = extendedDays,
         units = units,
         settings = settings,
-        now = Instant.now(),
+        now = now,
         placeIndex = placeIndex,
         refreshing = refreshing,
         onRefresh = ::refresh,
@@ -579,6 +599,7 @@ fun HomeScreen(repository: WeatherRepository) {
                 },
                 busy = busy,
                 status = status,
+                deviceLocation = unitedStates,
                 onUseDevice = {
                     if (coarse.permitted()) useFix(selectNearest = true)
                     else locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -882,6 +903,7 @@ private fun Header(
             null
         }
         val time = observation?.observedAt?.atZone(zone)?.format(DateFormats.clock())
+            ?.let { stringResource(R.string.latest_station_report, it) }
         if (station != null || time != null) {
             val missing = stringResource(R.string.missing)
             val located = if (distance != null) stringResource(R.string.observed_at, station ?: missing, distance) else station

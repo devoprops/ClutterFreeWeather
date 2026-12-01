@@ -13,6 +13,10 @@ object AppConfig {
         "https://weather.devocosm.com/extended.json"
     const val PRIVACY_URL = "https://weather.devocosm.com/privacy.html"
     const val LAUNCH_REFRESH_MINUTES = 15L
+    /** How often the open app advances the interpolated current temperature. */
+    const val TEMPERATURE_STEP_MINUTES = 5L
+    /** Shortest reliable background redraw. WorkManager periodic work cannot be shorter. */
+    const val WIDGET_REDRAW_MINUTES = 15L
     const val WIDGET_REFRESH_MINUTES = 30L
     const val WIDGET_SEEK_ATTEMPTS = 10
     const val WIDGET_SEEK_SECONDS = 30L
@@ -20,6 +24,8 @@ object AppConfig {
     const val OPEN_REFRESH_MINUTES = 30L
     const val FAST_REFRESH_MINUTES = 10L
     const val PLACE_SUGGESTIONS = 8
+    /** A fix farther than this from every bundled city is outside the country. */
+    const val US_NEAREST_MILES = 200.0
     const val DETAIL_COLUMNS = 2
     const val NOON_HOUR = 12
     const val EXTENDED_GRID_DEGREES = 0.25
@@ -71,7 +77,7 @@ object AppConfig {
     const val RADAR_STATE_ALPHA = 0.7f
     const val RADAR_COUNTY_ALPHA = 0.25f
     val RADAR_MILES_CHOICES = listOf(25, 50, 100, 200)
-    const val MOON_BADGE_FRACTION = 0.36f
+    const val MOON_BADGE_FRACTION = 0.324f
     const val WIND_BADGE_FRACTION = 0.40f
     const val ICON_CANVAS_PX = 160f
     const val TEMPERATURE_FLOOR_F = 0.0

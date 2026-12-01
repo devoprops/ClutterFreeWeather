@@ -83,7 +83,7 @@ fun DayDetail(
             add(stringResource(R.string.detail_sunset, sun?.sunset?.atZone(zone)?.format(DateFormats.clock()) ?: missing))
         }
         if (DetailItem.MOON in details) {
-            val phase = moonPhase(day.date.atTime(AppConfig.NOON_HOUR, 0).atZone(zone).toInstant(), zone)
+            val phase = moonPhase(day.date.atTime(AppConfig.NOON_HOUR, 0).atZone(zone).toInstant())
             add(stringResource(R.string.detail_moon, stringResource(moonPhaseLabel(phase))))
         }
         if (showHighLow && DetailItem.HIGH in details) {

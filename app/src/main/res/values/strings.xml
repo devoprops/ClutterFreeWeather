@@ -25,6 +25,7 @@
     <string name="no_matching_place">No matching place.</string>
     <string name="outside_coverage">That place is outside US coverage.</string>
     <string name="observed_at">%1$s · %2$s</string>
+    <string name="latest_station_report">Latest Station Report %1$s</string>
     <string name="station_with_code">%1$s (%2$s)</string>
     <string name="today">Today</string>
     <string name="hourly">Hourly</string>

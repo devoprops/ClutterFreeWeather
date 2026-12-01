@@ -30,6 +30,9 @@ import com.clutterfree.weather.weather.AppConfig
 import com.clutterfree.weather.weather.MoonPhase
 import com.clutterfree.weather.weather.iconCandidates
 import com.clutterfree.weather.weather.iconDarken
+import com.clutterfree.weather.weather.isTwilight
+import com.clutterfree.weather.weather.moonIconIndex
+import com.clutterfree.weather.weather.moonIconName
 import com.clutterfree.weather.weather.moonPhase
 import com.clutterfree.weather.weather.parseIconUrl
 import com.clutterfree.weather.weather.resolvedCondition
@@ -46,13 +49,15 @@ fun WeatherIcon(
     zone: ZoneId,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    useTwilight: Boolean = false,
 ) {
     val context = LocalContext.current
     val description = contentDescription ?: stringResource(R.string.weather_icon)
     val parsed = remember(iconUrl) { parseIconUrl(iconUrl) }
-    val drawable = remember(iconUrl) {
+    val twilight = useTwilight && !parsed.night && isTwilight(at, latitude, longitude, zone)
+    val drawable = remember(iconUrl, twilight) {
         val resolved = resolvedCondition(parsed.condition)
-        val found = findDrawable(context, iconCandidates(parsed))
+        val found = findDrawable(context, iconCandidates(parsed, twilight))
         if (found != null && (found.first != "ic_wx_day_skc" || resolved == "skc" || !standInKnows(resolved))) {
             found
         } else {
@@ -63,7 +68,8 @@ fun WeatherIcon(
         val sun = sunTimes(at.atZone(zone).toLocalDate(), latitude, longitude, zone)
         sun != null && iconDarken(at, sun)
     }
-    val phase = remember(at, zone) { moonPhase(at, zone) }
+    val phase = remember(at) { moonPhase(at) }
+    val moonDay = remember(at) { moonIconIndex(at) }
     val overlayMoon = parsed.night && drawable != null
 
     Box(modifier.semantics { this.contentDescription = description }) {
@@ -75,7 +81,7 @@ fun WeatherIcon(
                 contentScale = ContentScale.Fit,
             )
             if (overlayMoon) {
-                MoonBadge(phase, Modifier.align(Alignment.TopEnd).fillMaxSize(AppConfig.MOON_BADGE_FRACTION))
+                MoonBadge(moonDay, phase, Modifier.align(Alignment.TopEnd).fillMaxSize(AppConfig.MOON_BADGE_FRACTION))
             }
             if (parsed.windy) {
                 WindBadge(Modifier.align(Alignment.BottomEnd).fillMaxSize(AppConfig.WIND_BADGE_FRACTION))
@@ -98,9 +104,9 @@ fun WeatherIcon(
 }
 
 @Composable
-private fun MoonBadge(phase: MoonPhase, modifier: Modifier) {
+private fun MoonBadge(day: Int, phase: MoonPhase, modifier: Modifier) {
     val context = LocalContext.current
-    val name = moonFile(phase)
+    val name = moonIconName(day)
     val id = remember(name) { context.resources.getIdentifier(name, "drawable", context.packageName) }
     if (id != 0) {
         Image(painter = painterResource(id), contentDescription = null, modifier = modifier)
@@ -132,17 +138,6 @@ private fun findDrawable(context: Context, names: List<String>): Pair<String, In
 private fun standInKnows(condition: String): Boolean = when (condition) {
     "skc", "few", "sct", "bkn", "ovc", "rain", "rain_showers", "snow", "sleet", "fzra", "tsra", "fog" -> true
     else -> false
-}
-
-private fun moonFile(phase: MoonPhase): String = when (phase) {
-    MoonPhase.NEW -> "ic_moon_new"
-    MoonPhase.WAXING_CRESCENT -> "ic_moon_waxing_crescent"
-    MoonPhase.FIRST_QUARTER -> "ic_moon_first_quarter"
-    MoonPhase.WAXING_GIBBOUS -> "ic_moon_waxing_gibbous"
-    MoonPhase.FULL -> "ic_moon_full"
-    MoonPhase.WANING_GIBBOUS -> "ic_moon_waning_gibbous"
-    MoonPhase.LAST_QUARTER -> "ic_moon_last_quarter"
-    MoonPhase.WANING_CRESCENT -> "ic_moon_waning_crescent"
 }
 
 private fun DrawScope.standIn(condition: String, night: Boolean, phase: MoonPhase, windy: Boolean) {

@@ -55,7 +55,9 @@ import com.clutterfree.weather.weather.Observation
 import com.clutterfree.weather.weather.UnitFormatter
 import com.clutterfree.weather.weather.civilDays
 import com.clutterfree.weather.weather.forecastTemperatureCenter
+import com.clutterfree.weather.weather.isNight
 import com.clutterfree.weather.weather.nightIndexBands
+import com.clutterfree.weather.weather.withDaylight
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -126,15 +128,18 @@ fun HourlyCard(
                     .border(Dimens.hairline, MaterialTheme.colorScheme.outlineVariant, shape),
             ) {
                 val live = liveFor(period)
-                val iconUrl = live?.iconUrl ?: period.iconUrl
+                val at = if (live != null) now else period.start
+                val reported = live?.iconUrl ?: period.iconUrl
+                val iconUrl = isNight(at, latitude, longitude, zone)?.let { withDaylight(reported, it) } ?: reported
                 WeatherIcon(
                     iconUrl = iconUrl,
-                    at = live?.observedAt ?: period.start,
+                    at = at,
                     latitude = latitude,
                     longitude = longitude,
                     zone = zone,
                     contentDescription = conditionLabel(iconUrl) ?: live?.textDescription ?: period.shortForecast,
                     modifier = Modifier.fillMaxSize().padding(Dimens.iconInset),
+                    useTwilight = true,
                 )
                 if (!inPanel) {
                     Text(

@@ -46,6 +46,7 @@ import com.clutterfree.weather.weather.UnitFormatter
 import com.clutterfree.weather.weather.forecastTemperatureCenter
 import com.clutterfree.weather.weather.WeatherSnapshot
 import com.clutterfree.weather.weather.civilDays
+import com.clutterfree.weather.weather.currentTemperatureCelsius
 import com.clutterfree.weather.weather.isNight
 import com.clutterfree.weather.weather.nextDaylightChange
 import com.clutterfree.weather.weather.sunTimes
@@ -73,11 +74,17 @@ fun TodayCard(
     val days = civilDays(snapshot.dayNight, snapshot.hourly, zone)
     val day = days.firstOrNull { it.date == date } ?: days.firstOrNull()
     val current = snapshot.hourly.firstOrNull { !now.isBefore(it.start) && now.isBefore(it.end) }
-    val temperature = snapshot.observation?.temperatureCelsius ?: current?.temperatureCelsius
+    val temperature = currentTemperatureCelsius(
+        observedAt = snapshot.observation?.observedAt,
+        observedCelsius = snapshot.observation?.temperatureCelsius,
+        hourly = snapshot.hourly,
+        now = now,
+    )
+    val currentObservation = snapshot.observation?.copy(temperatureCelsius = temperature)
     val daylight = rememberDaylight(latitude, longitude, zone)
     val reportedIcon = snapshot.observation?.iconUrl ?: current?.iconUrl
     val iconUrl = daylight.night?.let { withDaylight(reportedIcon, it) } ?: reportedIcon
-    val iconAt = daylight.now
+    val iconAt = now
     val description = conditionLabel(iconUrl)
         ?: snapshot.observation?.textDescription
         ?: current?.shortForecast
@@ -135,6 +142,7 @@ fun TodayCard(
                                 zone = zone,
                                 contentDescription = description,
                                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                useTwilight = true,
                             )
                             Text(
                                 text = temperature?.let(formatter::temperatureCompact) ?: missing,
@@ -171,6 +179,7 @@ fun TodayCard(
                                     .align(Alignment.Center)
                                     .padding(top = Dimens.dateLane)
                                     .aspectRatio(1f),
+                                useTwilight = true,
                             )
                             Row(
                                 Modifier
@@ -226,13 +235,13 @@ fun TodayCard(
                     }
                 } else if (day != null) {
                     SubCard(Modifier.weight(AppConfig.TODAY_GRAPH_WEIGHT)) {
-                        TodayDetail(day, zone, latitude, longitude, units, settings, snapshot.observation, day.date == date)
+                        TodayDetail(day, zone, latitude, longitude, units, settings, currentObservation, day.date == date)
                     }
                 }
             }
             if (day != null && settings.todayGraph.visible) {
                 SubCard {
-                    TodayDetail(day, zone, latitude, longitude, units, settings, snapshot.observation, day.date == date)
+                    TodayDetail(day, zone, latitude, longitude, units, settings, currentObservation, day.date == date)
                 }
             }
         }

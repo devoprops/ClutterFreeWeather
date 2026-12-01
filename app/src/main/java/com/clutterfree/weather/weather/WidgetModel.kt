@@ -48,7 +48,12 @@ fun widgetModel(place: Place, snapshot: WeatherSnapshot, now: Instant): WidgetMo
         zone = zone,
         observedAt = observation?.observedAt,
         iconUrl = observation?.iconUrl ?: current?.iconUrl,
-        temperatureCelsius = observation?.temperatureCelsius ?: current?.temperatureCelsius,
+        temperatureCelsius = currentTemperatureCelsius(
+            observedAt = observation?.observedAt,
+            observedCelsius = observation?.temperatureCelsius,
+            hourly = snapshot.hourly,
+            now = now,
+        ),
         highCelsius = day?.highCelsius,
         lowCelsius = day?.lowCelsius,
         windMetersPerSecond = observation?.windSpeedMetersPerSecond ?: current?.windSpeedMetersPerSecond,

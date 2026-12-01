@@ -79,6 +79,35 @@ class ForecastMathTest {
     }
 
     @Test
+    fun twilightIsTheDaylightHourAfterSunriseAndBeforeSunset() {
+        val sunrise = Instant.parse("2026-06-21T10:15:00Z")
+        val sunset = Instant.parse("2026-06-22T01:29:00Z")
+        val sun = SunTimes(sunrise, sunset)
+        val partly = ParsedIcon(night = false, condition = "sct", windy = false)
+
+        assertTrue(twilightDaylight(sunrise, sun))
+        assertTrue(twilightDaylight(sunrise.plus(Duration.ofMinutes(30)), sun))
+        assertFalse(twilightDaylight(sunrise.plus(Duration.ofHours(1)), sun))
+        assertFalse(twilightDaylight(sunrise.minus(Duration.ofMinutes(30)), sun))
+        assertTrue(twilightDaylight(sunset.minus(Duration.ofMinutes(30)), sun))
+        assertTrue(twilightDaylight(sunset.minus(Duration.ofHours(1)), sun))
+        assertFalse(twilightDaylight(sunset, sun))
+        assertFalse(twilightDaylight(sunset.plus(Duration.ofMinutes(30)), sun))
+        assertEquals(
+            listOf("ic_wx_twilight_sct", "ic_wx_day_sct", "ic_wx_day_skc"),
+            iconCandidates(partly, twilight = true),
+        )
+        assertEquals(
+            listOf("ic_wx_day_sct", "ic_wx_day_skc"),
+            iconCandidates(partly),
+        )
+        assertEquals(
+            listOf("ic_wx_night_sct", "ic_wx_day_sct", "ic_wx_day_skc"),
+            iconCandidates(partly.copy(night = true), twilight = true),
+        )
+    }
+
+    @Test
     fun morningAndEveningAreTheHourBesideSunriseAndSunset() {
         val sunrise = Instant.parse("2026-06-21T10:15:00Z")
         val sunset = Instant.parse("2026-06-22T01:29:00Z")
@@ -91,24 +120,39 @@ class ForecastMathTest {
     }
 
     @Test
-    fun newAndFullLastOneLocalDayAndTheOtherPhasesFillTheMonth() {
+    fun moonIconsFollowTheGeometricPhaseAndPrincipalNamesLastOneDay() {
         val zone = ZoneId.of("America/Chicago")
-        val epoch = Instant.parse("2000-01-06T18:14:00Z")
+        val newMoon = Instant.parse("2026-11-09T07:02:00Z")
+        val firstQuarter = Instant.parse("2026-11-17T11:48:00Z")
+        val fullMoon = Instant.parse("2026-11-24T14:53:00Z")
+        val lastQuarter = Instant.parse("2026-12-01T06:08:00Z")
+        val nextNewMoon = Instant.parse("2026-12-09T00:52:00Z")
 
-        assertEquals(MoonPhase.NEW, moonPhase(epoch, ZoneOffset.UTC))
-        assertEquals(MoonPhase.FULL, moonPhase(epoch.plus(Duration.ofHours(14 * 24 + 19)), ZoneOffset.UTC))
-        assertEquals(MoonPhase.WAXING_GIBBOUS, moonPhase(Instant.parse("2000-01-20T12:00:00Z"), ZoneOffset.UTC))
-        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(Instant.parse("2000-01-22T12:00:00Z"), ZoneOffset.UTC))
+        assertEquals("ic_moon_day_00", moonIconName(0))
+        assertEquals("ic_moon_day_15", moonIconName(15))
+        assertEquals(MoonPhase.NEW, moonPhase(newMoon))
+        assertEquals(0, moonIconIndex(newMoon))
+        assertEquals(MoonPhase.WAXING_CRESCENT, moonPhase(newMoon.plus(Duration.ofDays(2))))
+        assertEquals(MoonPhase.FIRST_QUARTER, moonPhase(firstQuarter))
+        assertEquals(MoonPhase.WAXING_GIBBOUS, moonPhase(fullMoon.minus(Duration.ofDays(2))))
+        assertEquals(MoonPhase.FULL, moonPhase(fullMoon))
+        assertEquals(15, moonIconIndex(fullMoon))
+        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(fullMoon.plus(Duration.ofDays(2))))
+        assertEquals(MoonPhase.LAST_QUARTER, moonPhase(lastQuarter))
+        assertEquals(MoonPhase.WANING_CRESCENT, moonPhase(lastQuarter.plus(Duration.ofDays(2))))
+        assertEquals(MoonPhase.NEW, moonPhase(nextNewMoon))
+        assertEquals(0, moonIconIndex(nextNewMoon))
 
-        assertEquals(MoonPhase.NEW, moonPhase(noon(LocalDate.of(2026, 11, 9), zone), zone))
-        assertEquals(MoonPhase.WAXING_CRESCENT, moonPhase(noon(LocalDate.of(2026, 11, 12), zone), zone))
-        assertEquals(MoonPhase.FIRST_QUARTER, moonPhase(noon(LocalDate.of(2026, 11, 17), zone), zone))
-        assertEquals(MoonPhase.WAXING_GIBBOUS, moonPhase(noon(LocalDate.of(2026, 11, 23), zone), zone))
-        assertEquals(MoonPhase.FULL, moonPhase(noon(LocalDate.of(2026, 11, 24), zone), zone))
-        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(noon(LocalDate.of(2026, 11, 25), zone), zone))
-        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(noon(LocalDate.of(2026, 11, 27), zone), zone))
-        assertEquals(MoonPhase.LAST_QUARTER, moonPhase(noon(LocalDate.of(2026, 11, 30), zone), zone))
-        assertEquals(MoonPhase.WANING_CRESCENT, moonPhase(noon(LocalDate.of(2026, 12, 5), zone), zone))
+        assertEquals(MoonPhase.FIRST_QUARTER, moonPhase(noon(LocalDate.of(2026, 11, 17), zone)))
+        assertEquals(MoonPhase.FULL, moonPhase(noon(LocalDate.of(2026, 11, 24), zone)))
+        assertEquals(MoonPhase.WANING_GIBBOUS, moonPhase(noon(LocalDate.of(2026, 11, 25), zone)))
+
+        var previous = moonIconIndex(newMoon)
+        for (hour in 1..29 * 24) {
+            val index = moonIconIndex(newMoon.plus(Duration.ofHours(hour.toLong())))
+            assertTrue(Math.floorMod(index - previous, 30) <= 1)
+            previous = index
+        }
     }
 
     @Test
@@ -185,6 +229,21 @@ class ForecastMathTest {
         relativeHumidityPercent = humidity,
         detailedForecast = "High near ${celsius.toInt()}.",
     )
+
+    @Test
+    fun currentTemperatureWalksFromTheReportToTheNextHour() {
+        val reportedAt = Instant.parse("2026-11-26T16:10:00Z")
+        val hourly = listOf(
+            period("2026-11-26T17:00:00Z", daytime = true, celsius = 16.0),
+            period("2026-11-26T18:00:00Z", daytime = true, celsius = 20.0),
+        )
+
+        assertEquals(10.0, currentTemperatureCelsius(reportedAt, 10.0, hourly, reportedAt)!!, 0.01)
+        assertEquals(13.0, currentTemperatureCelsius(reportedAt, 10.0, hourly, Instant.parse("2026-11-26T16:35:00Z"))!!, 0.01)
+        assertEquals(18.0, currentTemperatureCelsius(reportedAt, 10.0, hourly, Instant.parse("2026-11-26T17:30:00Z"))!!, 0.01)
+        assertEquals(20.0, currentTemperatureCelsius(reportedAt, 10.0, hourly, Instant.parse("2026-11-26T19:00:00Z"))!!, 0.01)
+        assertEquals(10.0, currentTemperatureCelsius(reportedAt, 10.0, emptyList(), Instant.parse("2026-11-26T18:00:00Z"))!!, 0.01)
+    }
 
     @Test
     fun fastRefreshStaysOnForASevereSpeciOrAnActiveAlert() {

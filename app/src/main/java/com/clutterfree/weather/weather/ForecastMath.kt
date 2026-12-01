@@ -1,5 +1,6 @@
 package com.clutterfree.weather.weather
 
+import org.shredzone.commons.suncalc.MoonIllumination
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -11,6 +12,7 @@ import kotlin.math.asin
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.tan
@@ -36,6 +38,9 @@ enum class MoonPhase {
     LAST_QUARTER,
     WANING_CRESCENT,
 }
+
+/** Day icon 0 is new and 15 is full. The name is separate from this index. */
+fun moonIconName(index: Int): String = "ic_moon_day_${index.coerceIn(0, MOON_ICON_COUNT - 1).toString().padStart(2, '0')}"
 
 data class CivilDay(
     val date: LocalDate,
@@ -105,11 +110,16 @@ fun nextDaylightChange(time: Instant, latitude: Double, longitude: Double, zone:
         .minOrNull()
 }
 
-fun iconCandidates(icon: ParsedIcon): List<String> {
+fun iconCandidates(icon: ParsedIcon, twilight: Boolean = false): List<String> {
     val resolved = resolvedCondition(icon.condition)
     val conditions = listOf(icon.condition, resolved).distinct()
     val times = if (icon.night) listOf("night", "day") else listOf("day")
     return buildList {
+        if (twilight && !icon.night) {
+            for (condition in conditions) {
+                add("ic_wx_twilight_$condition")
+            }
+        }
         for (time in times) {
             for (condition in conditions) {
                 add("ic_wx_${time}_$condition")
@@ -138,6 +148,24 @@ fun sunTimes(date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId)
     return SunTimes(sunrise, sunset)
 }
 
+/**
+ * True in the daylight hour after sunrise and the daylight hour before sunset.
+ * A missing twilight picture falls back to the day icon. Night still starts at sunset and ends at sunrise.
+ */
+fun isTwilight(time: Instant, latitude: Double, longitude: Double, zone: ZoneId): Boolean {
+    val sun = sunTimes(time.atZone(zone).toLocalDate(), latitude, longitude, zone) ?: return false
+    return twilightDaylight(time, sun)
+}
+
+/** Daylight shoulder of [sun]. False at night, including the sunrise and sunset instants' night side. */
+fun twilightDaylight(time: Instant, sun: SunTimes): Boolean {
+    if (time.isBefore(sun.sunrise) || !time.isBefore(sun.sunset)) return false
+    val window = Duration.ofHours(AppConfig.TWILIGHT_HOURS)
+    val morning = time.isBefore(sun.sunrise.plus(window))
+    val evening = !time.isBefore(sun.sunset.minus(window))
+    return morning || evening
+}
+
 fun iconDarken(time: Instant, sun: SunTimes): Boolean {
     val morning = !time.isBefore(sun.sunrise.minus(Duration.ofHours(AppConfig.TWILIGHT_HOURS))) &&
         time.isBefore(sun.sunrise)
@@ -146,18 +174,33 @@ fun iconDarken(time: Instant, sun: SunTimes): Boolean {
     return morning || evening
 }
 
-fun moonPhase(time: Instant, zone: ZoneId): MoonPhase {
-    val date = time.atZone(zone).toLocalDate()
-    val days = (time.toEpochMilli() - NEW_MOON_EPOCH.toEpochMilli()) / Measures.MILLIS_PER_DAY
-    val lunation = floor(days / SYNODIC_MONTH_DAYS).toLong()
-    for (index in lunation - 1..lunation + 1) {
-        if (moonInstant(index.toDouble()).atZone(zone).toLocalDate() == date) return MoonPhase.NEW
-        if (moonInstant(index.toDouble() + 0.5).atZone(zone).toLocalDate() == date) return MoonPhase.FULL
+fun moonIconIndex(time: Instant): Int {
+    val index = (moonCycle(time) * MOON_ICON_COUNT).roundToInt()
+    return Math.floorMod(index, MOON_ICON_COUNT)
+}
+
+fun moonPhase(time: Instant): MoonPhase {
+    val cycle = moonCycle(time)
+    return when {
+        cycle < NEW_MOON_LIMIT || cycle >= NEW_MOON_RETURN -> MoonPhase.NEW
+        cycle < FIRST_QUARTER_START -> MoonPhase.WAXING_CRESCENT
+        cycle < WAXING_GIBBOUS_START -> MoonPhase.FIRST_QUARTER
+        cycle < FULL_MOON_START -> MoonPhase.WAXING_GIBBOUS
+        cycle < WANING_GIBBOUS_START -> MoonPhase.FULL
+        cycle < LAST_QUARTER_START -> MoonPhase.WANING_GIBBOUS
+        cycle < WANING_CRESCENT_START -> MoonPhase.LAST_QUARTER
+        else -> MoonPhase.WANING_CRESCENT
     }
-    val age = positiveModulo(days, SYNODIC_MONTH_DAYS)
-    val index = (age / (SYNODIC_MONTH_DAYS / INTERMEDIATE_PHASES.size)).toInt()
-        .coerceIn(0, INTERMEDIATE_PHASES.lastIndex)
-    return INTERMEDIATE_PHASES[index]
+}
+
+/** Fraction of the lunation from the geometric phase. 0 is new and 0.5 is full. */
+private fun moonCycle(time: Instant): Double {
+    val phase = MoonIllumination.compute()
+        .on(time.atZone(ZoneOffset.UTC))
+        .execute()
+        .phase
+    val cycle = (phase + 180.0) / 360.0
+    return cycle - floor(cycle)
 }
 
 fun civilDays(
@@ -243,6 +286,37 @@ fun needsFastRefresh(snapshot: WeatherSnapshot, now: Instant): Boolean {
         val severe = severity == "severe" || severity == "extreme"
         severe && (alert.onset == null || !now.isBefore(alert.onset)) && (alert.ends == null || now.isBefore(alert.ends))
     }
+}
+
+/**
+ * Current temperature from the station report toward the hourly forecast.
+ * Before the report, and after the last forecast hour, the nearer sample is kept.
+ */
+fun currentTemperatureCelsius(
+    observedAt: Instant?,
+    observedCelsius: Double?,
+    hourly: List<ForecastPeriod>,
+    now: Instant,
+): Double? {
+    val reportedAt = observedAt
+    val reported = observedCelsius
+    if (reported == null || reportedAt == null) {
+        return reported ?: hourly.firstOrNull { !now.isBefore(it.start) && now.isBefore(it.end) }?.temperatureCelsius
+    }
+    if (!now.isAfter(reportedAt)) return reported
+    val upcoming = hourly
+        .mapNotNull { period -> period.temperatureCelsius?.let { period.start to it } }
+        .filter { it.first.isAfter(reportedAt) }
+        .sortedBy { it.first }
+    if (upcoming.isEmpty()) return reported
+    val next = upcoming.firstOrNull { it.first.isAfter(now) }
+    val previous = upcoming.lastOrNull { !it.first.isAfter(now) }
+    if (next == null) return previous?.second ?: reported
+    val start = previous?.first ?: reportedAt
+    val startTemperature = previous?.second ?: reported
+    val span = Duration.between(start, next.first).toMillis().coerceAtLeast(1)
+    val into = Duration.between(start, now).toMillis().coerceIn(0, span)
+    return startTemperature + into.toDouble() / span * (next.second - startTemperature)
 }
 
 /** How long to wait before the next refresh so the report does not sit past the open interval. */
@@ -391,11 +465,6 @@ private fun wrap24(value: Double): Double {
     return if (wrapped < 0) wrapped + 24.0 else wrapped
 }
 
-private fun positiveModulo(value: Double, divisor: Double): Double {
-    val wrapped = value % divisor
-    return if (wrapped < 0) wrapped + divisor else wrapped
-}
-
 private val CONDITION_ALIASES = mapOf(
     "rain_showers_hi" to "rain_showers",
     "tsra_sct" to "tsra",
@@ -412,21 +481,12 @@ private val PRECIP_HEADS = setOf("rain", "snow", "sleet", "fzra")
 
 private val SEVERITY_RANK = listOf("extreme", "severe", "moderate", "minor")
 
-private val NEW_MOON_EPOCH: Instant = Instant.parse("2000-01-06T18:14:00Z")
-
-private const val SYNODIC_MONTH_DAYS = 29.530588853
-
-private val INTERMEDIATE_PHASES = arrayOf(
-    MoonPhase.WAXING_CRESCENT,
-    MoonPhase.FIRST_QUARTER,
-    MoonPhase.WAXING_GIBBOUS,
-    MoonPhase.WANING_GIBBOUS,
-    MoonPhase.LAST_QUARTER,
-    MoonPhase.WANING_CRESCENT,
-)
-
-private fun moonInstant(lunation: Double): Instant {
-    val millis = NEW_MOON_EPOCH.toEpochMilli() +
-        (lunation * SYNODIC_MONTH_DAYS * Measures.MILLIS_PER_DAY).roundToLong()
-    return Instant.ofEpochMilli(millis)
-}
+private const val MOON_ICON_COUNT = 30
+private const val NEW_MOON_LIMIT = 0.017
+private const val FIRST_QUARTER_START = 0.233
+private const val WAXING_GIBBOUS_START = 0.268
+private const val FULL_MOON_START = 0.483
+private const val WANING_GIBBOUS_START = 0.518
+private const val LAST_QUARTER_START = 0.733
+private const val WANING_CRESCENT_START = 0.768
+private const val NEW_MOON_RETURN = 0.983

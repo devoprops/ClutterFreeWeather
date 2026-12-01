@@ -35,6 +35,13 @@ class UsPlaceIndex(private val places: List<UsPlace>) {
         return closest
     }
 
+    /** Nearest city when the fix is close enough to be in the country. */
+    fun nearestInCountry(latitude: Double, longitude: Double): UsPlace? {
+        val place = nearest(latitude, longitude) ?: return null
+        val miles = milesBetween(latitude, longitude, place.latitude, place.longitude)
+        return place.takeIf { miles <= AppConfig.US_NEAREST_MILES }
+    }
+
     /**
      * The bundled place nearer to the device than the current city.
      * Returns null when the current city is already the closest.
@@ -46,7 +53,7 @@ class UsPlaceIndex(private val places: List<UsPlace>) {
         currentLatitude: Double,
         currentLongitude: Double,
     ): UsPlace? {
-        val nearest = nearest(latitude, longitude) ?: return null
+        val nearest = nearestInCountry(latitude, longitude) ?: return null
         if (nearest.label == currentLabel) return null
         val currentMiles = milesBetween(latitude, longitude, currentLatitude, currentLongitude)
         val nearestMiles = milesBetween(latitude, longitude, nearest.latitude, nearest.longitude)

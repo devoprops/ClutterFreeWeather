@@ -38,6 +38,20 @@ class UsPlaceIndexTest {
     }
 
     @Test
+    fun aFixOutsideTheCountryDoesNotPickACity() {
+        assertNull(index.nearestInCountry(51.51, -0.13))
+        assertNull(
+            index.closer(
+                latitude = 51.51,
+                longitude = -0.13,
+                currentLabel = "Chicago, IL",
+                currentLatitude = 41.84,
+                currentLongitude = -87.68,
+            ),
+        )
+    }
+
+    @Test
     fun closerCityIsAnyNearerPlace() {
         val heights = index.closer(
             latitude = 41.64,

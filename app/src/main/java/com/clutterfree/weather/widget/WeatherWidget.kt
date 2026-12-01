@@ -1,6 +1,7 @@
 package com.clutterfree.weather.widget
 
 import android.appwidget.AppWidgetManager
+import android.os.Build
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -10,6 +11,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.TypedValue
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,6 +38,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.material3.ColorProviders
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -61,12 +65,16 @@ import com.clutterfree.weather.ui.DateFormats
 import com.clutterfree.weather.ui.conditionString
 import com.clutterfree.weather.ui.theme.Dimens
 import com.clutterfree.weather.ui.theme.WeatherColors
+import com.clutterfree.weather.weather.AppConfig
 import com.clutterfree.weather.weather.DisplayUnits
 import com.clutterfree.weather.weather.Measures
 import com.clutterfree.weather.weather.UnitFormatter
 import com.clutterfree.weather.weather.WidgetModel
 import com.clutterfree.weather.weather.iconCandidates
 import com.clutterfree.weather.weather.isNight
+import com.clutterfree.weather.weather.isTwilight
+import com.clutterfree.weather.weather.moonIconIndex
+import com.clutterfree.weather.weather.moonIconName
 import com.clutterfree.weather.weather.parseIconUrl
 import com.clutterfree.weather.weather.widgetModel
 import com.clutterfree.weather.weather.withDaylight
@@ -95,7 +103,7 @@ class WeatherWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            GlanceTheme {
+            WidgetTheme {
                 WidgetFace(currentFace())
             }
         }
@@ -131,7 +139,7 @@ class CurrentWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
-            GlanceTheme {
+            WidgetTheme {
                 CurrentFace(currentFace())
             }
         }
@@ -207,6 +215,17 @@ private fun widgetPlaced(context: Context) {
     WidgetRefresh.schedule(context)
     WidgetRefresh.runNow(context)
     WidgetRefresh.startSeek(context)
+}
+
+@Composable
+private fun WidgetTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        dynamicDarkColorScheme(context)
+    } else {
+        darkColorScheme()
+    }
+    GlanceTheme(colors = ColorProviders(scheme), content = content)
 }
 
 private fun widgetRemoved(context: Context) {
@@ -317,33 +336,26 @@ private fun CurrentFace(state: WidgetFaceState) {
 private fun CurrentHeadline(model: WidgetModel, units: DisplayUnits, modifier: GlanceModifier) {
     val formatter = UnitFormatter(units)
     val missing = LocalContext.current.getString(R.string.missing)
-    val at = model.observedAt ?: Instant.now()
-    val icon = iconId(model.iconUrl, at, model)
+    val now = Instant.now()
+    val icon = iconProvider(model.iconUrl, now, model, heroIconSide())
     val temperature = model.temperatureCelsius?.let(formatter::temperatureCompact) ?: missing
-    val condition = conditionText(LocalContext.current, daylightUrl(model.iconUrl, at, model))
+    val condition = conditionText(LocalContext.current, daylightUrl(model.iconUrl, now, model))
     Column(modifier) {
         Text(
             text = model.placeName,
             maxLines = 1,
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
         )
-        model.observedAt?.let { observed ->
-            Text(
-                text = observed.atZone(model.zone).format(DateFormats.clock()),
-                maxLines = 1,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
-            )
-        }
         Spacer(GlanceModifier.height(Dimens.tightGap))
         Box(
             GlanceModifier.fillMaxWidth().defaultWeight(),
             contentAlignment = Alignment.Center,
         ) {
             val context = LocalContext.current
-            if (icon != 0) {
+            if (icon != null) {
                 Box(GlanceModifier.size(heroIconSide())) {
                     Image(
-                        provider = ImageProvider(icon),
+                        provider = icon,
                         contentDescription = condition,
                         modifier = GlanceModifier.fillMaxSize(),
                         contentScale = ContentScale.Fit,
@@ -429,8 +441,7 @@ private fun DetailPane(
     val context = LocalContext.current
     val formatter = UnitFormatter(units)
     val missing = context.getString(R.string.missing)
-    val at = model.observedAt ?: Instant.now()
-    val condition = conditionText(context, daylightUrl(model.iconUrl, at, model))
+    val condition = conditionText(context, daylightUrl(model.iconUrl, Instant.now(), model))
     val high = model.highCelsius?.let(formatter::temperatureCompact) ?: missing
     val low = model.lowCelsius?.let(formatter::temperatureCompact) ?: missing
     val wind = windLine(model, formatter)
@@ -468,28 +479,21 @@ private fun line(text: String, color: ColorProvider, maxLines: Int = 1) {
 private fun CurrentBlock(model: WidgetModel, units: DisplayUnits, modifier: GlanceModifier) {
     val formatter = UnitFormatter(units)
     val missing = LocalContext.current.getString(R.string.missing)
-    val at = model.observedAt ?: Instant.now()
-    val icon = iconId(model.iconUrl, at, model)
+    val now = Instant.now()
+    val icon = iconProvider(model.iconUrl, now, model, Dimens.widgetIcon)
     val temperature = model.temperatureCelsius?.let(formatter::temperatureCompact) ?: missing
-    val condition = conditionText(LocalContext.current, daylightUrl(model.iconUrl, at, model))
+    val condition = conditionText(LocalContext.current, daylightUrl(model.iconUrl, now, model))
     Column(modifier) {
         Text(
             text = model.placeName,
             maxLines = 1,
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
         )
-        model.observedAt?.let { observed ->
-            Text(
-                text = observed.atZone(model.zone).format(DateFormats.clock()),
-                maxLines = 1,
-                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
-            )
-        }
         Spacer(GlanceModifier.height(Dimens.tightGap))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != 0) {
+            if (icon != null) {
                 Image(
-                    provider = ImageProvider(icon),
+                    provider = icon,
                     contentDescription = condition,
                     modifier = GlanceModifier.size(Dimens.widgetIcon),
                 )
@@ -516,7 +520,7 @@ private fun HourRow(model: WidgetModel, units: DisplayUnits, modifier: GlanceMod
     val missing = androidx.glance.LocalContext.current.getString(R.string.missing)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         model.hours.forEach { hour ->
-            val icon = iconId(hour.iconUrl, hour.start, model)
+            val icon = iconProvider(hour.iconUrl, hour.start, model, Dimens.widgetHourIcon)
             val condition = conditionText(LocalContext.current, daylightUrl(hour.iconUrl, hour.start, model))
             Column(
                 GlanceModifier.defaultWeight().padding(horizontal = Dimens.tightGap),
@@ -527,9 +531,9 @@ private fun HourRow(model: WidgetModel, units: DisplayUnits, modifier: GlanceMod
                     maxLines = 1,
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
                 )
-                if (icon != 0) {
+                if (icon != null) {
                     Image(
-                        provider = ImageProvider(icon),
+                        provider = icon,
                         contentDescription = condition,
                         modifier = GlanceModifier.size(Dimens.widgetHourIcon),
                     )
@@ -557,12 +561,39 @@ private fun windLine(model: WidgetModel, formatter: UnitFormatter): String? {
 }
 
 @Composable
-private fun iconId(url: String?, at: Instant, model: WidgetModel): Int {
+private fun iconProvider(url: String?, at: Instant, model: WidgetModel, size: Dp): ImageProvider? {
     val context = LocalContext.current
-    val names = iconCandidates(parseIconUrl(daylightUrl(url, at, model)))
-    return names.firstNotNullOfOrNull { name ->
+    val parsed = parseIconUrl(daylightUrl(url, at, model))
+    val twilight = !parsed.night && isTwilight(at, model.latitude, model.longitude, model.zone)
+    val weatherId = iconCandidates(parsed, twilight).firstNotNullOfOrNull { name ->
         context.resources.getIdentifier(name, "drawable", context.packageName).takeIf { it != 0 }
-    } ?: 0
+    } ?: return null
+    if (!parsed.night) return ImageProvider(weatherId)
+    val moonId = context.resources.getIdentifier(
+        moonIconName(moonIconIndex(at)),
+        "drawable",
+        context.packageName,
+    )
+    if (moonId == 0) return ImageProvider(weatherId)
+    val side = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        size.value,
+        context.resources.displayMetrics,
+    ).toInt().coerceAtLeast(1)
+    return ImageProvider(weatherWithMoon(context, weatherId, moonId, side))
+}
+
+private fun weatherWithMoon(context: Context, weatherId: Int, moonId: Int, side: Int): Bitmap {
+    val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val weather = context.getDrawable(weatherId)?.mutate() ?: return bitmap
+    weather.setBounds(0, 0, side, side)
+    weather.draw(canvas)
+    val moon = context.getDrawable(moonId)?.mutate() ?: return bitmap
+    val badge = (side * AppConfig.MOON_BADGE_FRACTION).toInt().coerceAtLeast(1)
+    moon.setBounds(side - badge, 0, side, badge)
+    moon.draw(canvas)
+    return bitmap
 }
 
 private fun conditionText(context: Context, url: String?): String? {

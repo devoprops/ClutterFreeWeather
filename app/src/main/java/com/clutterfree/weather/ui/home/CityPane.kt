@@ -57,6 +57,7 @@ fun CityPane(
     busy: Boolean,
     status: String?,
     onUseDevice: () -> Unit,
+    deviceLocation: Boolean = true,
     nearest: UsPlace? = null,
     stationCode: String? = null,
     onPickNearest: () -> Unit = {},
@@ -73,14 +74,16 @@ fun CityPane(
             Text(stringResource(R.string.back))
         }
         Text(text = stringResource(R.string.cities), style = MaterialTheme.typography.titleLarge)
-        TextButton(
-            onClick = { explainLocation = true },
-            enabled = !busy,
-            modifier = Modifier.heightIn(min = Dimens.touchTarget),
-        ) {
-            Text(stringResource(R.string.use_device_location))
+        if (deviceLocation) {
+            TextButton(
+                onClick = { explainLocation = true },
+                enabled = !busy,
+                modifier = Modifier.heightIn(min = Dimens.touchTarget),
+            ) {
+                Text(stringResource(R.string.use_device_location))
+            }
         }
-        if (explainLocation) {
+        if (deviceLocation && explainLocation) {
             AlertDialog(
                 onDismissRequest = { explainLocation = false },
                 title = { Text(stringResource(R.string.device_location_title)) },

@@ -25,6 +25,7 @@
     <string name="no_matching_place">No hay un lugar que coincida.</string>
     <string name="outside_coverage">Ese lugar está fuera de la cobertura de EE. UU.</string>
     <string name="observed_at">%1$s · %2$s</string>
+    <string name="latest_station_report">Último informe de la estación %1$s</string>
     <string name="station_with_code">%1$s (%2$s)</string>
     <string name="today">Hoy</string>
     <string name="hourly">Por hora</string>

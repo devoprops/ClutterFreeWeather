@@ -47,8 +47,8 @@ class MainActivity : ComponentActivity() {
     private var updateReady by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
         appUpdateManager.registerListener(installListener)
         setContent {
             ClutterFreeWeatherTheme {
