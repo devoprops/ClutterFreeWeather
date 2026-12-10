@@ -105,7 +105,7 @@ fun HourlyCard(
     }
     val shape = RoundedCornerShape(Dimens.hourCorner)
     val temperatureCenter = forecastTemperatureCenter(
-        civilDays(dayNight, hours, zone).flatMap { listOfNotNull(it.highCelsius, it.lowCelsius) },
+        civilDays(dayNight, hours, zone, now).flatMap { listOfNotNull(it.highCelsius, it.lowCelsius) },
     )
 
     fun liveFor(period: ForecastPeriod): Observation? = observation?.takeIf {

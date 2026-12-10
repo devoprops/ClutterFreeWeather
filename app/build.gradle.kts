@@ -15,8 +15,8 @@ android {
         applicationId = "com.devoprop.clutterfreeweather"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.2.5"
+        versionCode = 16
+        versionName = "0.2.7"
     }
 
     buildTypes {

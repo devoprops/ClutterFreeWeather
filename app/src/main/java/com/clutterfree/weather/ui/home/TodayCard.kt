@@ -71,7 +71,7 @@ fun TodayCard(
     val formatter = UnitFormatter(units)
     val missing = stringResource(R.string.missing)
     val date = now.atZone(zone).toLocalDate()
-    val days = civilDays(snapshot.dayNight, snapshot.hourly, zone)
+    val days = civilDays(snapshot.dayNight, snapshot.hourly, zone, now)
     val day = days.firstOrNull { it.date == date } ?: days.firstOrNull()
     val current = snapshot.hourly.firstOrNull { !now.isBefore(it.start) && now.isBefore(it.end) }
     val temperature = currentTemperatureCelsius(

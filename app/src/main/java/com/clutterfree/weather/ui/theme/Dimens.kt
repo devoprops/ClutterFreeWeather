@@ -47,6 +47,7 @@ object Dimens {
     val widgetTemperatureText = 28.sp
     val widgetTemperatureEdge = 2.dp
     val widgetHourIcon = 32.dp
+    val widgetAlertIcon = 24.dp
     val widgetSideBySide = 280.dp
     val dayCorner = 12.dp
 }

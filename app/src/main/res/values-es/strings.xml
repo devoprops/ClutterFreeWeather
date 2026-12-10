@@ -63,6 +63,10 @@
     <string name="weather_alert">Alerta meteorológica</string>
     <string name="alert_count">%1$d alertas</string>
     <string name="alert_instruction">Instrucción</string>
+    <string name="alert_mark_advisory">Aviso</string>
+    <string name="alert_mark_watch">Vigilancia</string>
+    <string name="alert_mark_warning">Advertencia</string>
+    <string name="alert_mark_tornado">Emergencia de tornado</string>
     <string name="back">Atrás</string>
     <string name="settings">Ajustes</string>
     <string name="refresh">Actualizar</string>

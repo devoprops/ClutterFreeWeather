@@ -27,6 +27,11 @@ object WeatherColors {
 
     val widgetTemperature = Color(0xFF1A2330)
     val widgetTemperatureEdge = Color(0xFFF7FBFF)
+    val alertAdvisory = Color(0xFF323232)
+    val alertWatch = Color(0xFFE3E300)
+    val alertWarning = Color(0xFFFF0000)
+    /** Half-strength warning red on white, matching the tornado icon fill. */
+    val alertTornadoFill = Color(0xFFFF8080)
 
     val sun = Color(0xFFF5C542)
     val cloud = Color(0xFFD0D9E0)

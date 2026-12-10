@@ -65,6 +65,7 @@ import com.clutterfree.weather.ui.DateFormats
 import com.clutterfree.weather.ui.conditionString
 import com.clutterfree.weather.ui.theme.Dimens
 import com.clutterfree.weather.ui.theme.WeatherColors
+import com.clutterfree.weather.weather.AlertMark
 import com.clutterfree.weather.weather.AppConfig
 import com.clutterfree.weather.weather.DisplayUnits
 import com.clutterfree.weather.weather.Measures
@@ -265,18 +266,53 @@ private fun readWidget(context: Context): WidgetFaceState {
 }
 
 @Composable
-private fun WidgetFace(state: WidgetFaceState) {
-    val model = state.model
-    val wide = LocalSize.current.width >= Dimens.widgetSideBySide
+private fun WidgetShell(alert: AlertMark?, content: @Composable () -> Unit) {
     Box(
-        modifier = GlanceModifier
+        GlanceModifier
             .fillMaxSize()
             .background(ColorProvider(R.color.widget_background))
             .cornerRadius(Dimens.dayCorner)
             .clickable(actionStartActivity<MainActivity>())
             .padding(Dimens.cardPadding),
-        contentAlignment = Alignment.CenterStart,
     ) {
+        Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+            content()
+        }
+        if (alert != null) {
+            Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+                Image(
+                    provider = ImageProvider(alertDrawable(alert)),
+                    contentDescription = LocalContext.current.getString(alertDescription(alert)),
+                    modifier = GlanceModifier.size(Dimens.widgetAlertIcon),
+                )
+            }
+        }
+    }
+}
+
+private fun alertDrawable(mark: AlertMark) = when (mark) {
+    AlertMark.ADVISORY -> R.drawable.ic_alert_advisory
+    AlertMark.WATCH -> R.drawable.ic_alert_watch
+    AlertMark.WARNING -> R.drawable.ic_alert_warning
+    AlertMark.TORNADO -> R.drawable.ic_alert_tornado_warning
+}
+
+private fun alertDescription(mark: AlertMark) = when (mark) {
+    AlertMark.ADVISORY -> R.string.alert_mark_advisory
+    AlertMark.WATCH -> R.string.alert_mark_watch
+    AlertMark.WARNING -> R.string.alert_mark_warning
+    AlertMark.TORNADO -> R.string.alert_mark_tornado
+}
+
+private fun placeNameInset(alert: AlertMark?): GlanceModifier {
+    return if (alert == null) GlanceModifier else GlanceModifier.padding(end = Dimens.widgetAlertIcon)
+}
+
+@Composable
+private fun WidgetFace(state: WidgetFaceState) {
+    val model = state.model
+    val wide = LocalSize.current.width >= Dimens.widgetSideBySide
+    WidgetShell(model?.alert) {
         when {
             model != null && wide -> Row(
                 GlanceModifier.fillMaxSize(),
@@ -285,7 +321,13 @@ private fun WidgetFace(state: WidgetFaceState) {
                 CurrentHeadline(model, state.units, GlanceModifier.defaultWeight().fillMaxHeight())
                 Spacer(GlanceModifier.width(Dimens.cardGap))
                 Column(GlanceModifier.defaultWeight().fillMaxHeight()) {
-                    HourRow(model, state.units, GlanceModifier.fillMaxWidth())
+                    HourRow(
+                        model,
+                        state.units,
+                        GlanceModifier.fillMaxWidth().padding(
+                            end = if (model.alert == null) Dimens.zero else Dimens.widgetAlertIcon,
+                        ),
+                    )
                     Spacer(GlanceModifier.height(Dimens.cardGap))
                     DetailPane(model, state.units, GlanceModifier.defaultWeight().fillMaxWidth(), stacked = true)
                 }
@@ -309,16 +351,8 @@ private fun WidgetFace(state: WidgetFaceState) {
 
 @Composable
 private fun CurrentFace(state: WidgetFaceState) {
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(ColorProvider(R.color.widget_background))
-            .cornerRadius(Dimens.dayCorner)
-            .clickable(actionStartActivity<MainActivity>())
-            .padding(Dimens.cardPadding),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val model = state.model
+    val model = state.model
+    WidgetShell(model?.alert) {
         if (model == null) {
             Text(
                 text = LocalContext.current.getString(
@@ -344,6 +378,7 @@ private fun CurrentHeadline(model: WidgetModel, units: DisplayUnits, modifier: G
         Text(
             text = model.placeName,
             maxLines = 1,
+            modifier = placeNameInset(model.alert),
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
         )
         Spacer(GlanceModifier.height(Dimens.tightGap))
@@ -487,6 +522,7 @@ private fun CurrentBlock(model: WidgetModel, units: DisplayUnits, modifier: Glan
         Text(
             text = model.placeName,
             maxLines = 1,
+            modifier = placeNameInset(model.alert),
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
         )
         Spacer(GlanceModifier.height(Dimens.tightGap))

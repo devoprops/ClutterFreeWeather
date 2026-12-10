@@ -82,7 +82,7 @@ fun ExtendedCard(
 ) {
     val today = now.atZone(zone).toLocalDate()
     val days = mergeExtendedDays(
-        civilDays(dayNight, hourly, zone),
+        civilDays(dayNight, hourly, zone, now),
         extendedDays.map { it.toCivilDay(zone) },
     ).filter { !it.date.isBefore(today) }
     if (days.isEmpty()) return

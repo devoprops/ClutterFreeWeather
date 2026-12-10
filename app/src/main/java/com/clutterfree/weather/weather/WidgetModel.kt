@@ -22,13 +22,14 @@ data class WidgetModel(
     val windMetersPerSecond: Double?,
     val windDirection: String?,
     val hours: List<WidgetHour>,
+    val alert: AlertMark?,
 )
 
 /** Current conditions, then the next [AppConfig.WIDGET_HOUR_COUNT] hours that have not started. */
 fun widgetModel(place: Place, snapshot: WeatherSnapshot, now: Instant): WidgetModel {
     val zone = runCatching { ZoneId.of(place.timeZone) }.getOrElse { ZoneId.systemDefault() }
     val today = now.atZone(zone).toLocalDate()
-    val day = civilDays(snapshot.dayNight, snapshot.hourly, zone).firstOrNull { it.date == today }
+    val day = civilDays(snapshot.dayNight, snapshot.hourly, zone, now).firstOrNull { it.date == today }
     val current = snapshot.hourly.firstOrNull { !now.isBefore(it.start) && now.isBefore(it.end) }
     val observation = snapshot.observation
     val hours = snapshot.hourly
@@ -59,5 +60,6 @@ fun widgetModel(place: Place, snapshot: WeatherSnapshot, now: Instant): WidgetMo
         windMetersPerSecond = observation?.windSpeedMetersPerSecond ?: current?.windSpeedMetersPerSecond,
         windDirection = observation?.windDirectionDegrees?.let(::compassPoint) ?: current?.windDirection,
         hours = hours,
+        alert = alertMark(snapshot.alerts, now),
     )
 }

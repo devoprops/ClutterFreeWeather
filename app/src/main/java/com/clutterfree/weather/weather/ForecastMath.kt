@@ -207,6 +207,7 @@ fun civilDays(
     dayNight: List<ForecastPeriod>,
     hourly: List<ForecastPeriod>,
     zone: ZoneId,
+    now: Instant,
 ): List<CivilDay> {
     val dates = dayNight.map { it.start.atZone(zone).toLocalDate() }.distinct()
     return dates.map { date ->
@@ -215,7 +216,7 @@ fun civilDays(
         val nighttime = periods.firstOrNull { !it.isDaytime }
         CivilDay(
             date = date,
-            highCelsius = daytime?.temperatureCelsius,
+            highCelsius = daytime?.temperatureCelsius ?: remainingDayHighCelsius(hourly, date, zone, now),
             lowCelsius = nighttime?.temperatureCelsius,
             humidityPercent = humidityNearNoon(hourly, date, zone),
             daytime = daytime,
@@ -328,6 +329,52 @@ fun refreshWait(fetchedAt: Instant?, fast: Boolean, now: Instant): Duration {
     return (interval.minus(age)).coerceAtLeast(Duration.ZERO)
 }
 
+/** Corner mark for an alert that is in effect. Statements and outlooks are left out. */
+enum class AlertMark {
+    ADVISORY,
+    WATCH,
+    WARNING,
+    TORNADO,
+}
+
+/**
+ * Highest alert still on the active list. A watch counts as soon as it is issued, even when the
+ * hazardous event's onset is later. A tornado emergency outranks every other warning.
+ */
+fun alertMark(alerts: List<WeatherAlert>, now: Instant): AlertMark? {
+    return alerts.mapNotNull { alert ->
+        if (!alertInEffect(alert, now)) null else classifyAlert(alert)
+    }.maxByOrNull { it.rank }
+}
+
+private fun alertInEffect(alert: WeatherAlert, now: Instant): Boolean {
+    return alert.ends == null || now.isBefore(alert.ends)
+}
+
+private fun classifyAlert(alert: WeatherAlert): AlertMark? {
+    val event = alert.event?.trim()?.lowercase() ?: return null
+    if (event == "tornado warning" && mentionsTornadoEmergency(alert)) return AlertMark.TORNADO
+    return when {
+        event.endsWith("warning") -> AlertMark.WARNING
+        event.endsWith("watch") -> AlertMark.WATCH
+        event.endsWith("advisory") -> AlertMark.ADVISORY
+        else -> null
+    }
+}
+
+private fun mentionsTornadoEmergency(alert: WeatherAlert): Boolean {
+    val text = listOfNotNull(alert.headline, alert.description).joinToString("\n")
+    return text.contains("tornado emergency", ignoreCase = true)
+}
+
+private val AlertMark.rank: Int
+    get() = when (this) {
+        AlertMark.ADVISORY -> 0
+        AlertMark.WATCH -> 1
+        AlertMark.WARNING -> 2
+        AlertMark.TORNADO -> 3
+    }
+
 fun rankedAlerts(alerts: List<WeatherAlert>): List<WeatherAlert> =
     alerts.sortedBy { alert ->
         val rank = SEVERITY_RANK.indexOf(alert.severity?.lowercase())
@@ -384,6 +431,20 @@ fun nightIndexBands(
         date = date.plusDays(1)
     }
     return ranges
+}
+
+/** Warmest hour still on [date]. The daytime period drops off once it ends, and this stands in for that high. */
+private fun remainingDayHighCelsius(
+    hourly: List<ForecastPeriod>,
+    date: LocalDate,
+    zone: ZoneId,
+    now: Instant,
+): Double? {
+    return hourly.mapNotNull { period ->
+        val temperature = period.temperatureCelsius ?: return@mapNotNull null
+        val sameDay = period.start.atZone(zone).toLocalDate() == date
+        if (sameDay && period.end.isAfter(now)) temperature else null
+    }.maxOrNull()
 }
 
 private fun humidityNearNoon(

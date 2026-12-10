@@ -1,5 +1,6 @@
 package com.clutterfree.weather.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,21 +14,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.devoprop.clutterfreeweather.R
 import com.clutterfree.weather.ui.theme.Dimens
+import com.clutterfree.weather.ui.theme.WeatherColors
+import com.clutterfree.weather.weather.AlertMark
 import com.clutterfree.weather.weather.WeatherAlert
+import com.clutterfree.weather.weather.alertMark
 import com.clutterfree.weather.weather.rankedAlerts
+import java.time.Instant
 
 @Composable
 fun AlertBanner(alerts: List<WeatherAlert>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val ranked = rankedAlerts(alerts)
     val top = ranked.firstOrNull() ?: return
-    val colors = alertColors(top.severity)
+    val paint = alertPaint(top)
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.first, contentColor = colors.second),
+        colors = alertCardColors(paint),
+        border = paint?.let { BorderStroke(Dimens.emphasisBorder, it.outline) },
     ) {
         Column(Modifier.padding(horizontal = Dimens.screenPadding, vertical = Dimens.cardPadding)) {
             Text(
@@ -54,11 +61,14 @@ fun AlertList(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Dimens.cardGap)) {
         BackButton(onBack)
         rankedAlerts(alerts).forEach { alert ->
+            val paint = alertPaint(alert)
             Card(
                 onClick = { onSelect(alert.id) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = Dimens.touchTarget),
+                colors = alertCardColors(paint),
+                border = paint?.let { BorderStroke(Dimens.emphasisBorder, it.outline) },
             ) {
                 Text(
                     text = alert.headline ?: alert.event ?: stringResource(R.string.weather_alert),
@@ -97,12 +107,21 @@ private fun BackButton(onBack: () -> Unit) {
     }
 }
 
+private data class AlertPaint(val outline: Color, val fill: Color)
+
 @Composable
-private fun alertColors(severity: String?): Pair<androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color> {
-    val scheme = MaterialTheme.colorScheme
-    return when (severity?.lowercase()) {
-        "extreme", "severe" -> scheme.errorContainer to scheme.onErrorContainer
-        "moderate", "minor" -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        else -> scheme.surfaceVariant to scheme.onSurfaceVariant
+private fun alertCardColors(paint: AlertPaint?) = if (paint == null) {
+    CardDefaults.cardColors()
+} else {
+    CardDefaults.cardColors(containerColor = paint.fill, contentColor = Color.Black)
+}
+
+private fun alertPaint(alert: WeatherAlert): AlertPaint? {
+    return when (alertMark(listOf(alert), Instant.now())) {
+        AlertMark.ADVISORY -> AlertPaint(WeatherColors.alertAdvisory, Color.White)
+        AlertMark.WATCH -> AlertPaint(WeatherColors.alertWatch, Color.White)
+        AlertMark.WARNING -> AlertPaint(WeatherColors.alertWarning, Color.White)
+        AlertMark.TORNADO -> AlertPaint(WeatherColors.alertWarning, WeatherColors.alertTornadoFill)
+        null -> null
     }
 }

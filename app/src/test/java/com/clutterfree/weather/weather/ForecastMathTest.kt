@@ -108,6 +108,30 @@ class ForecastMathTest {
     }
 
     @Test
+    fun widgetAlertUsesTheProductNameAndKeepsTheHighestInEffect() {
+        val now = Instant.parse("2026-12-04T18:00:00Z")
+        val advisory = alert("Wind Advisory")
+        val watch = alert("Tornado Watch")
+        val warning = alert("Severe Thunderstorm Warning")
+        val tornado = alert(
+            "Tornado Warning",
+            description = "This is a Tornado Emergency for the city.",
+        )
+        val statement = alert("Special Weather Statement")
+        val ended = alert("Winter Storm Warning", ends = now.minusSeconds(1))
+        val later = alert("Flood Watch", onset = now.plusSeconds(60))
+
+        assertEquals(AlertMark.ADVISORY, alertMark(listOf(advisory, statement), now))
+        assertEquals(AlertMark.WATCH, alertMark(listOf(advisory, watch), now))
+        assertEquals(AlertMark.WARNING, alertMark(listOf(watch, warning), now))
+        assertEquals(AlertMark.TORNADO, alertMark(listOf(warning, tornado), now))
+        assertEquals(AlertMark.WARNING, alertMark(listOf(alert("Tornado Warning")), now))
+        assertEquals(AlertMark.ADVISORY, alertMark(listOf(ended, advisory), now))
+        assertEquals(AlertMark.WATCH, alertMark(listOf(statement, ended, later), now))
+        assertEquals(null, alertMark(listOf(statement, ended), now))
+    }
+
+    @Test
     fun morningAndEveningAreTheHourBesideSunriseAndSunset() {
         val sunrise = Instant.parse("2026-06-21T10:15:00Z")
         val sunset = Instant.parse("2026-06-22T01:29:00Z")
@@ -168,6 +192,7 @@ class ForecastMathTest {
                 period("2026-11-20T21:00:00Z", daytime = true, celsius = 9.0, humidity = 80.0),
             ),
             zone = zone,
+            now = Instant.parse("2026-11-20T18:00:00Z"),
         )
 
         val day = days.single()
@@ -176,6 +201,30 @@ class ForecastMathTest {
         assertEquals(0.0, day.lowCelsius!!, 0.01)
         assertEquals(40.0, day.humidityPercent!!, 0.01)
         assertTrue(day.verboseForecast().contains("High near 10"))
+    }
+
+    @Test
+    fun civilDayUsesTheWarmestHourStillLeftWhenTheDaytimePeriodIsGone() {
+        val zone = ZoneId.of("America/Chicago")
+        val days = civilDays(
+            dayNight = listOf(
+                period("2026-11-21T00:00:00Z", daytime = false, celsius = 2.0),
+            ),
+            hourly = listOf(
+                period("2026-11-20T22:00:00Z", daytime = true, celsius = 20.0),
+                period("2026-11-20T23:00:00Z", daytime = true, celsius = 12.0),
+                period("2026-11-21T00:00:00Z", daytime = true, celsius = 14.0),
+                period("2026-11-21T01:00:00Z", daytime = true, celsius = 11.0),
+                period("2026-11-21T06:00:00Z", daytime = false, celsius = 30.0),
+            ),
+            zone = zone,
+            now = Instant.parse("2026-11-20T23:30:00Z"),
+        )
+
+        val day = days.single()
+        assertEquals(LocalDate.of(2026, 11, 20), day.date)
+        assertEquals(14.0, day.highCelsius!!, 0.01)
+        assertEquals(2.0, day.lowCelsius!!, 0.01)
     }
 
     @Test
@@ -270,6 +319,22 @@ class ForecastMathTest {
         assertEquals("ESE", compassPoint(112.5))
         assertEquals("W", compassPoint(-90.0))
     }
+
+    private fun alert(
+        event: String,
+        onset: Instant? = null,
+        ends: Instant? = null,
+        description: String? = null,
+    ) = WeatherAlert(
+        id = event,
+        event = event,
+        severity = null,
+        headline = null,
+        onset = onset,
+        ends = ends,
+        instruction = null,
+        description = description,
+    )
 
     private fun report(severeSpeci: Boolean = false, alert: WeatherAlert? = null) = WeatherSnapshot(
         fetchedAt = Instant.EPOCH,

@@ -63,6 +63,10 @@
     <string name="weather_alert">Weather alert</string>
     <string name="alert_count">%1$d alerts</string>
     <string name="alert_instruction">Instruction</string>
+    <string name="alert_mark_advisory">Advisory</string>
+    <string name="alert_mark_watch">Watch</string>
+    <string name="alert_mark_warning">Warning</string>
+    <string name="alert_mark_tornado">Tornado emergency</string>
     <string name="back">Back</string>
     <string name="settings">Settings</string>
     <string name="refresh">Refresh</string>
