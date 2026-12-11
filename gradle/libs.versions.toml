@@ -8,6 +8,7 @@ coroutines = "1.11.0"
 glance = "1.2.0"
 work = "2.12.0"
 playAppUpdate = "2.1.0"
+playReview = "2.0.2"
 fragment = "1.9.1"
 suncalc = "3.11"
 junit = "4.13.2"
@@ -25,6 +26,7 @@ androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidge
 androidx-glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glance" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 play-app-update = { group = "com.google.android.play", name = "app-update-ktx", version.ref = "playAppUpdate" }
+play-review = { group = "com.google.android.play", name = "review-ktx", version.ref = "playReview" }
 androidx-fragment = { group = "androidx.fragment", name = "fragment", version.ref = "fragment" }
 commons-suncalc = { group = "org.shredzone.commons", name = "commons-suncalc", version.ref = "suncalc" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }

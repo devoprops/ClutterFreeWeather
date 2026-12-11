@@ -5,6 +5,7 @@ import com.clutterfree.weather.weather.ForecastPeriod
 import com.clutterfree.weather.weather.GraphSettings
 import com.clutterfree.weather.weather.HomeCard
 import com.clutterfree.weather.weather.HomeSettings
+import com.clutterfree.weather.weather.ReviewRecord
 import com.clutterfree.weather.weather.ThemeMode
 import com.clutterfree.weather.weather.Place
 import com.clutterfree.weather.weather.WeatherSnapshot
@@ -213,6 +214,30 @@ class WeatherStoreTest {
         val saved = store.readHome()
         assertEquals(ThemeMode.DARK, saved.themeMode)
         assertFalse(saved.dynamicColor)
+    }
+
+    @Test
+    fun reviewRecordStopsAfterTheStoreListingAndSurvivesASettingsReset() {
+        val directory = Files.createTempDirectory("weather-store-review").toFile()
+        val store = WeatherStore(directory)
+        val opened = Instant.parse("2026-12-01T15:00:00Z")
+        assertEquals(ReviewRecord(firstOpenAt = opened), store.ensureReviewRecord(opened))
+        assertEquals(ReviewRecord(firstOpenAt = opened), store.ensureReviewRecord(opened.plusSeconds(10)))
+        assertFalse(store.reviewOpenedStore())
+        assertFalse(store.recordReviewPrompt(opened.plusSeconds(10)))
+
+        val week = opened.plusSeconds(7 * 24 * 3600)
+        assertTrue(store.recordReviewPrompt(week))
+        val offered = store.ensureReviewRecord(week)
+        assertEquals(1, offered.promptsShown)
+        assertEquals(week, offered.lastPromptAt)
+
+        store.markReviewStoreOpened(week.plusSeconds(5))
+        assertTrue(store.reviewOpenedStore())
+        assertFalse(store.recordReviewPrompt(week.plusSeconds(40L * 24 * 3600)))
+
+        store.writeHome(HomeSettings())
+        assertTrue(store.reviewOpenedStore())
     }
 
     private fun place(name: String) = Place(

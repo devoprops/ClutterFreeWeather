@@ -119,6 +119,7 @@
     <string name="settings_credits">Credits</string>
     <string name="credits_body">Forecasts and alerts from the National Weather Service.\nRadar from the Iowa Environmental Mesonet.\nState and county lines from the US Census Bureau, via us-atlas.\nCity names from the US Census Bureau.</string>
     <string name="privacy_policy">Privacy policy</string>
+    <string name="rate_app">Rate this app</string>
     <string name="reset_defaults">Reset to defaults</string>
     <string name="reset_title">Reset settings?</string>
     <string name="reset_message">Theme, units, tab order, graphs, details, layout, and the closer-city suggestion go back to their defaults. Saved cities stay.</string>

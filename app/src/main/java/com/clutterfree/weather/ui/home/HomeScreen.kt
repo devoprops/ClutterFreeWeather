@@ -128,6 +128,7 @@ fun HomeScreen(
     var extendedDays by remember { mutableStateOf<List<ExtendedDay>>(emptyList()) }
     var units by remember { mutableStateOf(DisplayUnits()) }
     var settings by remember { mutableStateOf(initialSettings) }
+    var rateAtBottom by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -325,6 +326,7 @@ fun HomeScreen(
                             snapshot = repository.snapshot(),
                             units = repository.displayUnits(),
                             settings = repository.homeSettings(),
+                            reviewOpenedStore = repository.reviewOpenedStore(),
                         )
                     }
                 }
@@ -335,6 +337,7 @@ fun HomeScreen(
                 snapshot = stored.snapshot
                 units = stored.units
                 settings = stored.settings
+                rateAtBottom = stored.reviewOpenedStore
                 onTheme(stored.settings.themeMode, stored.settings.dynamicColor)
                 placeResolved = true
                 if (stored.place == null) {
@@ -577,6 +580,16 @@ fun HomeScreen(
             val target = closer ?: nearestPlace?.takeIf { place == null }
             target?.let(::selectPlace)
         },
+        rateAtBottom = rateAtBottom,
+        onRate = {
+            rateAtBottom = true
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    gate.withLock { repository.markReviewStoreOpened(Instant.now()) }
+                }
+                openPlayStoreListing(context)
+            }
+        },
         onReset = {
             val defaults = HomeSettings()
             settings = defaults
@@ -664,11 +677,13 @@ private fun HomeContent(
     onCloseSettings: () -> Unit,
     onSettings: (HomeSettings) -> Unit,
     onUnits: (DisplayUnits) -> Unit,
-        onReset: () -> Unit,
-        closer: UsPlace? = null,
-        suggestNearest: Boolean = false,
-        onUpdateClosest: () -> Unit = {},
-        showCities: Boolean,
+    rateAtBottom: Boolean = false,
+    onRate: () -> Unit = {},
+    onReset: () -> Unit,
+    closer: UsPlace? = null,
+    suggestNearest: Boolean = false,
+    onUpdateClosest: () -> Unit = {},
+    showCities: Boolean,
     placeResolved: Boolean = true,
     onOpenCities: () -> Unit,
     cities: @Composable () -> Unit,
@@ -771,6 +786,8 @@ private fun HomeContent(
                                 onUnits = onUnits,
                                 onReset = onReset,
                                 onBack = onCloseSettings,
+                                rateAtBottom = rateAtBottom,
+                                onRate = onRate,
                                 preview = cards?.let { forecast ->
                                     { forecast.Card(HomeCard.TODAY, showTitle = false, plotHeight = Dimens.graphHeight, vertical = false) }
                                 },
@@ -1066,6 +1083,7 @@ private data class StoredHome(
     val snapshot: WeatherSnapshot?,
     val units: DisplayUnits,
     val settings: HomeSettings,
+    val reviewOpenedStore: Boolean,
 )
 
 private sealed interface PlaceOutcome {

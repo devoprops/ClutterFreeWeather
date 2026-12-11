@@ -62,6 +62,8 @@ fun SettingsPane(
     onReset: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    rateAtBottom: Boolean = false,
+    onRate: () -> Unit = {},
     preview: (@Composable () -> Unit)? = null,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +112,9 @@ fun SettingsPane(
             modifier = Modifier.heightIn(min = Dimens.touchTarget),
         ) {
             Text(stringResource(R.string.privacy_policy))
+        }
+        if (!rateAtBottom) {
+            RateButton(onRate)
         }
 
         if (preview != null) {
@@ -240,6 +245,9 @@ fun SettingsPane(
             text = stringResource(R.string.credits_body),
             style = MaterialTheme.typography.bodyLarge,
         )
+        if (rateAtBottom) {
+            RateButton(onRate)
+        }
 
         HorizontalDivider(Modifier.padding(top = Dimens.sectionGap))
         TextButton(
@@ -248,6 +256,16 @@ fun SettingsPane(
         ) {
             Text(stringResource(R.string.reset_defaults), color = MaterialTheme.colorScheme.error)
         }
+    }
+}
+
+@Composable
+private fun RateButton(onRate: () -> Unit) {
+    TextButton(
+        onClick = onRate,
+        modifier = Modifier.heightIn(min = Dimens.touchTarget),
+    ) {
+        Text(stringResource(R.string.rate_app))
     }
 }
 

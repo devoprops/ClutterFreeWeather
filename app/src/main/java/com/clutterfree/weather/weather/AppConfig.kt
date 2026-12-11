@@ -13,6 +13,11 @@ object AppConfig {
         "https://weather.devocosm.com/extended.json"
     const val PRIVACY_URL = "https://weather.devocosm.com/privacy.html"
     const val LAUNCH_REFRESH_MINUTES = 15L
+    /** Days after the first open before Play may show the in-app review card. */
+    const val REVIEW_FIRST_DAYS = 7L
+    /** Days after that card before a second one, when the store listing has not been opened. */
+    const val REVIEW_LATER_DAYS = 30L
+    const val REVIEW_PROMPT_LIMIT = 2
     /** How often the open app advances the interpolated current temperature. */
     const val TEMPERATURE_STEP_MINUTES = 5L
     /** Shortest reliable background redraw. WorkManager periodic work cannot be shorter. */

@@ -1,5 +1,7 @@
 package com.clutterfree.weather.weather
 
+import java.time.Instant
+
 interface WeatherRepository {
     fun choosePlace(displayName: String, latitude: Double, longitude: Double): SearchResult
 
@@ -31,6 +33,14 @@ interface WeatherRepository {
     fun homeSettings(): HomeSettings
 
     fun setHomeSettings(settings: HomeSettings)
+
+    fun ensureReviewRecord(now: Instant): ReviewRecord
+
+    fun reviewOpenedStore(): Boolean
+
+    fun recordReviewPrompt(now: Instant): Boolean
+
+    fun markReviewStoreOpened(now: Instant)
 }
 
 sealed interface SearchResult {

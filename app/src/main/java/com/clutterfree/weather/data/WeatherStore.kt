@@ -11,6 +11,8 @@ import com.clutterfree.weather.weather.ThemeMode
 import com.clutterfree.weather.weather.Observation
 import com.clutterfree.weather.weather.Place
 import com.clutterfree.weather.weather.PrecipitationUnit
+import com.clutterfree.weather.weather.ReviewRecord
+import com.clutterfree.weather.weather.reviewPromptDue
 import com.clutterfree.weather.weather.TemperatureUnit
 import com.clutterfree.weather.weather.WeatherAlert
 import com.clutterfree.weather.weather.WeatherSnapshot
@@ -35,6 +37,25 @@ class WeatherStore(private val directory: File) {
     fun writeHome(home: HomeSettings) = synchronized(lock) {
         val current = readPlaceFile()
         writePlaceFile(current.copy(home = home))
+    }
+
+    fun ensureReviewRecord(now: Instant): ReviewRecord = synchronized(lock) {
+        readReviewFile() ?: ReviewRecord(firstOpenAt = now).also { writeReviewFile(it) }
+    }
+
+    fun reviewOpenedStore(): Boolean = synchronized(lock) { readReviewFile()?.openedStore == true }
+
+    /** Counts one offered card. Returns false when the listing was opened or the limit is already used. */
+    fun recordReviewPrompt(now: Instant): Boolean = synchronized(lock) {
+        val current = readReviewFile() ?: return false
+        if (!reviewPromptDue(current, now)) return false
+        writeReviewFile(current.copy(promptsShown = current.promptsShown + 1, lastPromptAt = now))
+        true
+    }
+
+    fun markReviewStoreOpened(now: Instant) = synchronized(lock) {
+        val current = readReviewFile() ?: ReviewRecord(firstOpenAt = now)
+        writeReviewFile(current.copy(openedStore = true))
     }
 
     fun readPlace(): Place? = synchronized(lock) { readPlaceFile().place }
@@ -71,6 +92,35 @@ class WeatherStore(private val directory: File) {
         if (readPlaceFile().place?.displayName != displayName) return false
         write(File(directory, SNAPSHOT_FILE), snapshotJson(snapshot))
         true
+    }
+
+    private fun readReviewFile(): ReviewRecord? {
+        val file = File(directory, REVIEW_FILE)
+        if (!file.exists()) return null
+        return try {
+            val json = JSONObject(file.readText())
+            ReviewRecord(
+                firstOpenAt = Instant.parse(json.getString("firstOpenAt")),
+                promptsShown = json.optInt("promptsShown", 0).coerceAtLeast(0),
+                lastPromptAt = if (!json.has("lastPromptAt") || json.isNull("lastPromptAt")) {
+                    null
+                } else {
+                    Instant.parse(json.getString("lastPromptAt"))
+                },
+                openedStore = json.optBoolean("openedStore", false),
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeReviewFile(record: ReviewRecord) {
+        val json = JSONObject()
+            .put("firstOpenAt", record.firstOpenAt.toString())
+            .put("promptsShown", record.promptsShown)
+            .putNullable("lastPromptAt", record.lastPromptAt?.toString())
+            .put("openedStore", record.openedStore)
+        write(File(directory, REVIEW_FILE), json)
     }
 
     private fun readSnapshotFile(): WeatherSnapshot? {
@@ -400,6 +450,7 @@ class WeatherStore(private val directory: File) {
     private companion object {
         const val PLACE_FILE = "place.json"
         const val SNAPSHOT_FILE = "snapshot.json"
+        const val REVIEW_FILE = "review.json"
         const val GRAPH_DEFAULT = 1
 
         /** Detail items that existed before the stored file listed which items it knew about. */

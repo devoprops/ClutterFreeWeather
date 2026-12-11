@@ -8,6 +8,7 @@ import com.clutterfree.weather.weather.HomeSettings
 import com.clutterfree.weather.weather.LoadResult
 import com.clutterfree.weather.weather.Place
 import com.clutterfree.weather.weather.RefreshResult
+import com.clutterfree.weather.weather.ReviewRecord
 import com.clutterfree.weather.weather.SearchResult
 import com.clutterfree.weather.weather.WeatherRepository
 import com.clutterfree.weather.weather.WeatherSnapshot
@@ -121,6 +122,16 @@ class NwsWeatherRepository(
 
     override fun setHomeSettings(settings: HomeSettings) {
         store.writeHome(settings)
+    }
+
+    override fun ensureReviewRecord(now: Instant): ReviewRecord = store.ensureReviewRecord(now)
+
+    override fun reviewOpenedStore(): Boolean = store.reviewOpenedStore()
+
+    override fun recordReviewPrompt(now: Instant): Boolean = store.recordReviewPrompt(now)
+
+    override fun markReviewStoreOpened(now: Instant) {
+        store.markReviewStoreOpened(now)
     }
 
     private fun isStale(snapshot: WeatherSnapshot): Boolean {

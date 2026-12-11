@@ -61,6 +61,18 @@ While a widget is on the home screen, the saved city's forecast is requested abo
 
 Purpose: app functionality.
 
+## Play review reminder
+
+Stored on the device only, in `review.json`. Not sent off the device, so this is not a new Data safety collection.
+
+- The time the app first opened after this reminder was added
+- How many times the in-app review card was offered, at most two, and when the last one was offered
+- Whether the user opened the Play Store listing from Settings
+
+Play's review card is shown by Google Play. This app does not receive the rating or the review text. Resetting settings does not clear this file.
+
+Purpose: app functionality.
+
 ## Add a section when these are built
 
 - Alert notifications, if delivery is tied to the saved place.

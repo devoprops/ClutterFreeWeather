@@ -25,13 +25,16 @@ import com.clutterfree.weather.ui.home.HomeScreen
 import com.clutterfree.weather.ui.theme.ClutterFreeWeatherTheme
 import com.clutterfree.weather.ui.theme.Dimens
 import com.clutterfree.weather.weather.ThemeMode
+import com.clutterfree.weather.weather.reviewPromptDue
 import com.devoprop.clutterfreeweather.R
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.review.ReviewManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
 import com.google.android.play.core.install.InstallStateUpdatedListener
 import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
+import java.time.Instant
 
 class MainActivity : ComponentActivity() {
     private val repository by lazy { NwsWeatherRepository(filesDir) }
@@ -48,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var updateReady by mutableStateOf(false)
     private var themeMode by mutableStateOf(ThemeMode.SYSTEM)
     private var dynamicColor by mutableStateOf(true)
+    private var reviewRequestOpen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -97,11 +101,30 @@ class MainActivity : ComponentActivity() {
                 updateReady = true
             }
         }
+        maybeAskForReview()
     }
 
     override fun onDestroy() {
         appUpdateManager.unregisterListener(installListener)
         super.onDestroy()
+    }
+
+    private fun maybeAskForReview() {
+        if (reviewRequestOpen || isFinishing) return
+        val now = Instant.now()
+        val record = repository.ensureReviewRecord(now)
+        if (!reviewPromptDue(record, now)) return
+        reviewRequestOpen = true
+        val manager = ReviewManagerFactory.create(this)
+        manager.requestReviewFlow().addOnCompleteListener { task ->
+            if (isFinishing || !task.isSuccessful || !repository.recordReviewPrompt(Instant.now())) {
+                reviewRequestOpen = false
+                return@addOnCompleteListener
+            }
+            manager.launchReviewFlow(this, task.result).addOnCompleteListener {
+                reviewRequestOpen = false
+            }
+        }
     }
 
     private fun startFlexibleUpdate() {

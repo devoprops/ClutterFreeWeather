@@ -119,6 +119,7 @@
     <string name="settings_credits">Créditos</string>
     <string name="credits_body">Pronósticos y alertas del Servicio Meteorológico Nacional.\nRadar de Iowa Environmental Mesonet.\nLímites estatales y de condados de la Oficina del Censo de EE. UU., a través de us-atlas.\nNombres de ciudades de la Oficina del Censo de EE. UU.</string>
     <string name="privacy_policy">Política de privacidad</string>
+    <string name="rate_app">Valorar la app</string>
     <string name="reset_defaults">Restablecer valores</string>
     <string name="reset_title">¿Restablecer los ajustes?</string>
     <string name="reset_message">El tema, las unidades, el orden de las pestañas, las gráficas, los detalles, el diseño y la sugerencia de ciudad más cercana vuelven a sus valores. Las ciudades guardadas se quedan.</string>
