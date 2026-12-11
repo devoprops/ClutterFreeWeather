@@ -1,5 +1,6 @@
 package com.clutterfree.weather.ui.home
 
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import com.clutterfree.weather.weather.HomeCard
 import com.clutterfree.weather.weather.HomeSettings
 import com.clutterfree.weather.weather.PrecipitationUnit
 import com.clutterfree.weather.weather.TemperatureUnit
+import com.clutterfree.weather.weather.ThemeMode
 import com.clutterfree.weather.weather.WindUnit
 
 /** Tabs that follow Today. Today is always the first tab. */
@@ -84,6 +86,18 @@ fun SettingsPane(
             Text(stringResource(R.string.back))
         }
         Text(text = stringResource(R.string.settings), style = MaterialTheme.typography.titleLarge)
+
+        Section(R.string.settings_app_theme)
+        ThemeMode.entries.forEach { mode ->
+            ChoiceRow(stringResource(themeLabel(mode)), settings.themeMode == mode) {
+                onSettings(settings.copy(themeMode = mode))
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SwitchRow(R.string.theme_wallpaper, settings.dynamicColor) {
+                onSettings(settings.copy(dynamicColor = it))
+            }
+        }
 
         Section(R.string.settings_about)
         Text(
@@ -287,6 +301,24 @@ private fun GraphChoices(@StringRes card: Int, graph: GraphSettings, onGraph: (G
 }
 
 @Composable
+private fun SwitchRow(@StringRes label: Int, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Dimens.touchTarget)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChecked),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(label),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun CheckRow(label: String, checked: Boolean, enabled: Boolean = true, onChecked: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
@@ -364,6 +396,13 @@ internal fun cardLabel(card: HomeCard): Int = when (card) {
     HomeCard.HOURLY -> R.string.hourly
     HomeCard.EXTENDED -> R.string.extended
     HomeCard.RADAR -> R.string.radar
+}
+
+@StringRes
+private fun themeLabel(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.SYSTEM -> R.string.theme_system
+    ThemeMode.LIGHT -> R.string.theme_light
+    ThemeMode.DARK -> R.string.theme_dark
 }
 
 @StringRes

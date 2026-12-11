@@ -15,6 +15,8 @@ data class HomeSettings(
     val radarMiles: Int = AppConfig.RADAR_MILES,
     val chartOrientation: ChartOrientation = ChartOrientation.AUTO,
     val suggestClosest: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
 )
 
 data class GraphSettings(
@@ -54,4 +56,11 @@ enum class ChartOrientation {
     AUTO,
     HORIZONTAL,
     VERTICAL,
+}
+
+/** Names are stored in settings files, so they stay fixed when the on-screen label changes. */
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
 }

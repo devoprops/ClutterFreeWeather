@@ -7,6 +7,7 @@ import com.clutterfree.weather.weather.ForecastPeriod
 import com.clutterfree.weather.weather.GraphSettings
 import com.clutterfree.weather.weather.HomeCard
 import com.clutterfree.weather.weather.HomeSettings
+import com.clutterfree.weather.weather.ThemeMode
 import com.clutterfree.weather.weather.Observation
 import com.clutterfree.weather.weather.Place
 import com.clutterfree.weather.weather.PrecipitationUnit
@@ -185,6 +186,8 @@ class WeatherStore(private val directory: File) {
             radarMiles = json.optInt("radarMiles", AppConfig.RADAR_MILES).coerceAtLeast(1),
             chartOrientation = enumValue(json.optString("chartOrientation"), HomeSettings().chartOrientation),
             suggestClosest = json.optBoolean("suggestClosest", true),
+            themeMode = enumValue(json.optString("themeMode"), ThemeMode.SYSTEM),
+            dynamicColor = json.optBoolean("dynamicColor", true),
         )
     }
 
@@ -224,6 +227,8 @@ class WeatherStore(private val directory: File) {
         .put("chartOrientation", home.chartOrientation.name)
         .put("graphDefault", GRAPH_DEFAULT)
         .put("suggestClosest", home.suggestClosest)
+        .put("themeMode", home.themeMode.name)
+        .put("dynamicColor", home.dynamicColor)
 
     private fun place(json: JSONObject): Place = Place(
         displayName = json.getString("displayName"),

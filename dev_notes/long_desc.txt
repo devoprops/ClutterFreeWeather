@@ -1,0 +1,31 @@
+A simple weather app without the nonsense.
+
+ClutterFree Weather is a local weather forecast for the United States. Current conditions, an hourly forecast, a daily forecast, and weather radar, plus a home screen widget when you want the weather without opening the app. No ads, no tracking, and nothing standing between you and the forecast.
+
+The forecast, and nothing else
+
+Current conditions. Temperature, sky, wind, and humidity as soon as the app opens. Wind chill or heat index shows up when the station reports it.
+
+Hourly forecast. The hours ahead in a chart you can read: temperature, chance of precipitation, humidity, wind, and dew point. Turn off any line you do not want.
+
+Daily forecast. Day and night for the days ahead. High, low, sunrise, sunset, and moon phase stay available, and you can hide the ones you never look at.
+
+Weather radar. An animated radar loop centered on your city, so you can watch rain and storms move. Pan around, then return to your city in one tap.
+
+Weather alerts. Advisories, watches, and warnings for your city sit on the forecast. Nothing plays before you can read them.
+
+Home screen widgets. Current weather alone, or current conditions with the next hours. The widget uses the city and units you already chose.
+
+Set up once
+
+Search any US city, or use approximate location to suggest the nearest one. You can type a city either way. Save more than one city and switch when you travel. Choose Fahrenheit or Celsius, and the wind and precipitation units you use. Reorder Hourly, Daily, and Radar. Light mode, dark mode, or follow the phone, including wallpaper colors on Android 12 and later.
+
+Clutter-free on purpose
+
+No ads and no pop-ups. Checking the weather is not a video.
+
+Private. No account, no analytics, and no advertising ID. Location is optional and approximate. Forecasts and alerts come from the National Weather Service.
+
+Small. Built to open quickly and stay out of the way.
+
+ClutterFree Weather covers the United States only.

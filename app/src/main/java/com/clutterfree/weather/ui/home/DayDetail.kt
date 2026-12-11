@@ -25,8 +25,10 @@ import com.clutterfree.weather.weather.MoonPhase
 import com.clutterfree.weather.weather.Observation
 import com.clutterfree.weather.weather.UnitFormatter
 import com.clutterfree.weather.weather.compassPoint
+import com.clutterfree.weather.weather.SeasonMarker
 import com.clutterfree.weather.weather.moonPhase
 import com.clutterfree.weather.weather.narrative
+import com.clutterfree.weather.weather.seasonMarker
 import com.clutterfree.weather.weather.sunTimes
 import java.time.ZoneId
 
@@ -57,6 +59,7 @@ fun DayDetail(
         null
     }
     val stories = listOfNotNull(
+        seasonMarker(day.date, zone)?.let { stringResource(seasonLabel(it)) },
         current?.takeIf { DetailItem.CURRENT_TEXT in details }
             ?.let { currentSummary(it, formatter) }
             ?.let { stringResource(R.string.detail_current, it) },
@@ -138,6 +141,14 @@ fun DayDetail(
             }
         }
     }
+}
+
+@StringRes
+private fun seasonLabel(marker: SeasonMarker): Int = when (marker) {
+    SeasonMarker.SPRING_EQUINOX -> R.string.season_spring_equinox
+    SeasonMarker.SUMMER_SOLSTICE -> R.string.season_summer_solstice
+    SeasonMarker.FALL_EQUINOX -> R.string.season_fall_equinox
+    SeasonMarker.WINTER_SOLSTICE -> R.string.season_winter_solstice
 }
 
 @StringRes

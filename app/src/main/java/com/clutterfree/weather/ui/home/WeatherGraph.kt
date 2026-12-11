@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import com.devoprop.clutterfreeweather.R
 import com.clutterfree.weather.ui.DateFormats
 import com.clutterfree.weather.ui.theme.Dimens
+import com.clutterfree.weather.ui.theme.appInDarkTheme
 import com.clutterfree.weather.ui.theme.scaledWidth
 import com.clutterfree.weather.ui.theme.WeatherColors
 import com.clutterfree.weather.weather.AppConfig
@@ -262,7 +262,7 @@ private fun AxisLabels(labels: List<AxisLabel>, domainStart: Double, span: Doubl
 @Composable
 private fun Legend(series: List<PlottedSeries>) {
     if (series.isEmpty()) return
-    val nightMode = isSystemInDarkTheme()
+    val nightMode = appInDarkTheme()
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Dimens.cardGap),
@@ -330,7 +330,7 @@ private fun GraphCanvas(
     val pastOverlay = MaterialTheme.colorScheme.onSurface.copy(alpha = AppConfig.PAST_OVERLAY_ALPHA)
     val noteColor = MaterialTheme.colorScheme.onSurfaceVariant
     val noteStyle = MaterialTheme.typography.labelMedium.copy(color = noteColor, textAlign = TextAlign.Center)
-    val nightMode = isSystemInDarkTheme()
+    val nightMode = appInDarkTheme()
     val measurer = rememberTextMeasurer()
     Canvas(
         modifier
@@ -528,7 +528,7 @@ private data class Tip(val across: Float, val text: String, val color: Color)
 
 @Composable
 private fun plotSeries(settings: GraphSettings, formatter: UnitFormatter): List<PlottedSeries> {
-    val nightMode = isSystemInDarkTheme()
+    val nightMode = appInDarkTheme()
     val rain = stringResource(R.string.readout_rain)
     val humidity = stringResource(R.string.readout_humidity)
     val dew = stringResource(R.string.readout_dewpoint)

@@ -62,6 +62,7 @@
     <string name="readout_dewpoint">Rocío %1$s</string>
     <string name="weather_alert">Alerta meteorológica</string>
     <string name="alert_count">%1$d alertas</string>
+    <string name="alert_more">…</string>
     <string name="alert_instruction">Instrucción</string>
     <string name="alert_mark_advisory">Aviso</string>
     <string name="alert_mark_watch">Vigilancia</string>
@@ -69,6 +70,11 @@
     <string name="alert_mark_tornado">Emergencia de tornado</string>
     <string name="back">Atrás</string>
     <string name="settings">Ajustes</string>
+    <string name="settings_app_theme">Tema de la app</string>
+    <string name="theme_system">Predeterminado del sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_wallpaper">Usar colores del fondo de pantalla</string>
     <string name="refresh">Actualizar</string>
     <string name="weather_icon">Tiempo</string>
     <string name="settings_cards">Tarjetas</string>
@@ -115,7 +121,7 @@
     <string name="privacy_policy">Política de privacidad</string>
     <string name="reset_defaults">Restablecer valores</string>
     <string name="reset_title">¿Restablecer los ajustes?</string>
-    <string name="reset_message">Las unidades, el orden de las pestañas, las gráficas, los detalles, el diseño y la sugerencia de ciudad más cercana vuelven a sus valores. Las ciudades guardadas se quedan.</string>
+    <string name="reset_message">El tema, las unidades, el orden de las pestañas, las gráficas, los detalles, el diseño y la sugerencia de ciudad más cercana vuelven a sus valores. Las ciudades guardadas se quedan.</string>
     <string name="reset_confirm">Restablecer</string>
     <string name="cancel">Cancelar</string>
     <string name="reorder_city">Arrastra para reordenar %1$s</string>
@@ -127,6 +133,10 @@
     <string name="moon_waning_gibbous">gibosa menguante</string>
     <string name="moon_last_quarter">cuarto menguante</string>
     <string name="moon_waning_crescent">menguante</string>
+    <string name="season_spring_equinox">Equinoccio de primavera</string>
+    <string name="season_summer_solstice">Solsticio de verano</string>
+    <string name="season_fall_equinox">Equinoccio de otoño</string>
+    <string name="season_winter_solstice">Solsticio de invierno</string>
     <string name="widget_name">Tiempo actual</string>
     <string name="widget_description">Condiciones actuales y las próximas dos horas de tu ciudad guardada.</string>
     <string name="widget_empty">Abre la app y elige una ciudad.</string>

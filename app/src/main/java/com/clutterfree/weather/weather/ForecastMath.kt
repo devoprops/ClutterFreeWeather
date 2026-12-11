@@ -28,6 +28,13 @@ data class SunTimes(
     val sunset: Instant,
 )
 
+enum class SeasonMarker {
+    SPRING_EQUINOX,
+    SUMMER_SOLSTICE,
+    FALL_EQUINOX,
+    WINTER_SOLSTICE,
+}
+
 enum class MoonPhase {
     NEW,
     WAXING_CRESCENT,
@@ -192,6 +199,52 @@ fun moonPhase(time: Instant): MoonPhase {
         else -> MoonPhase.WANING_CRESCENT
     }
 }
+
+/**
+ * The equinox or solstice whose instant falls on [date] in [zone].
+ * Times are the Meeus polynomials for years 1000 through 3000, shifted from
+ * terrestrial time to UTC. A minute or two of error does not change the civil date.
+ */
+fun seasonMarker(date: LocalDate, zone: ZoneId): SeasonMarker? {
+    return SeasonMarker.entries.firstOrNull { marker ->
+        seasonInstant(marker, date.year).atZone(zone).toLocalDate() == date
+    }
+}
+
+private fun seasonInstant(marker: SeasonMarker, year: Int): Instant {
+    val millennium = (year - SEASON_EPOCH_YEAR) / SEASON_MILLENNIUM
+    val y2 = millennium * millennium
+    val y3 = y2 * millennium
+    val y4 = y3 * millennium
+    val (base, linear, square, cubic, quartic) = when (marker) {
+        SeasonMarker.SPRING_EQUINOX -> seasonTerms(2451623.80984, 365242.37404, 0.05169, -0.00411, -0.00057)
+        SeasonMarker.SUMMER_SOLSTICE -> seasonTerms(2451716.56767, 365241.62603, 0.00325, 0.00888, -0.00030)
+        SeasonMarker.FALL_EQUINOX -> seasonTerms(2451810.21715, 365242.01767, -0.11575, 0.00337, 0.00078)
+        SeasonMarker.WINTER_SOLSTICE -> seasonTerms(2451900.05952, 365242.74049, -0.06223, -0.00823, 0.00032)
+    }
+    val terrestrial = base + linear * millennium + square * y2 + cubic * y3 + quartic * y4
+    val years = year - SEASON_EPOCH_YEAR.toDouble()
+    val deltaTSeconds = 62.92 + 0.32217 * years + 0.005589 * years * years
+    val julianUtc = terrestrial - deltaTSeconds / SECONDS_PER_DAY
+    val unixSeconds = (julianUtc - UNIX_JULIAN_DAY) * SECONDS_PER_DAY
+    return Instant.ofEpochMilli(unixSeconds.roundToLong() * MILLIS_PER_SECOND)
+}
+
+private data class SeasonTerms(
+    val base: Double,
+    val linear: Double,
+    val square: Double,
+    val cubic: Double,
+    val quartic: Double,
+)
+
+private fun seasonTerms(
+    base: Double,
+    linear: Double,
+    square: Double,
+    cubic: Double,
+    quartic: Double,
+) = SeasonTerms(base, linear, square, cubic, quartic)
 
 /** Fraction of the lunation from the geometric phase. 0 is new and 0.5 is full. */
 private fun moonCycle(time: Instant): Double {
@@ -376,10 +429,15 @@ private val AlertMark.rank: Int
     }
 
 fun rankedAlerts(alerts: List<WeatherAlert>): List<WeatherAlert> =
-    alerts.sortedBy { alert ->
-        val rank = SEVERITY_RANK.indexOf(alert.severity?.lowercase())
-        if (rank < 0) SEVERITY_RANK.size else rank
-    }
+    alerts.sortedWith(
+        compareBy<WeatherAlert> { alert ->
+            val mark = classifyAlert(alert)
+            if (mark == null) Int.MAX_VALUE else -mark.rank
+        }.thenBy { alert ->
+            val rank = SEVERITY_RANK.indexOf(alert.severity?.lowercase())
+            if (rank < 0) SEVERITY_RANK.size else rank
+        }.thenByDescending { it.onset ?: Instant.EPOCH },
+    )
 
 fun interpolate(samples: List<Pair<Double, Double>>, at: Double): Double? {
     if (samples.isEmpty()) return null
@@ -542,6 +600,11 @@ private val PRECIP_HEADS = setOf("rain", "snow", "sleet", "fzra")
 
 private val SEVERITY_RANK = listOf("extreme", "severe", "moderate", "minor")
 
+private const val SEASON_EPOCH_YEAR = 2000
+private const val SEASON_MILLENNIUM = 1000.0
+private const val UNIX_JULIAN_DAY = 2440587.5
+private const val SECONDS_PER_DAY = 86400.0
+private const val MILLIS_PER_SECOND = 1000
 private const val MOON_ICON_COUNT = 30
 private const val NEW_MOON_LIMIT = 0.017
 private const val FIRST_QUARTER_START = 0.233

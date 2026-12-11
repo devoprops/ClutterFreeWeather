@@ -84,6 +84,7 @@ import com.clutterfree.weather.weather.ExtendedDay
 import com.clutterfree.weather.weather.ForecastPeriod
 import com.clutterfree.weather.weather.HomeCard
 import com.clutterfree.weather.weather.HomeSettings
+import com.clutterfree.weather.weather.ThemeMode
 import com.clutterfree.weather.weather.LoadResult
 import com.clutterfree.weather.weather.Observation
 import com.clutterfree.weather.weather.Place
@@ -98,6 +99,7 @@ import com.clutterfree.weather.weather.needsFastRefresh
 import com.clutterfree.weather.weather.rankedAlerts
 import com.clutterfree.weather.weather.refreshWait
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -112,7 +114,11 @@ import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 
 @Composable
-fun HomeScreen(repository: WeatherRepository) {
+fun HomeScreen(
+    repository: WeatherRepository,
+    initialSettings: HomeSettings = HomeSettings(),
+    onTheme: (ThemeMode, Boolean) -> Unit = { _, _ -> },
+) {
     val scope = rememberCoroutineScope()
     val gate = remember { Mutex() }
     val generation = remember { AtomicInteger(0) }
@@ -121,13 +127,14 @@ fun HomeScreen(repository: WeatherRepository) {
     var snapshot by remember { mutableStateOf<WeatherSnapshot?>(null) }
     var extendedDays by remember { mutableStateOf<List<ExtendedDay>>(emptyList()) }
     var units by remember { mutableStateOf(DisplayUnits()) }
-    var settings by remember { mutableStateOf(HomeSettings()) }
+    var settings by remember { mutableStateOf(initialSettings) }
     var query by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
     var startupFinished by remember { mutableStateOf(false) }
+    var placeResolved by remember { mutableStateOf(false) }
     var placeIndex by remember { mutableStateOf<UsPlaceIndex?>(null) }
     var showAlertList by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -301,53 +308,60 @@ fun HomeScreen(repository: WeatherRepository) {
 
     LaunchedEffect(Unit) {
         try {
-        ensureExtended()
-        readDevice()
-        placeIndex = withContext(Dispatchers.IO) {
-            context.assets.open("us_places.txt").use { UsPlaceIndex.load(it) }
-        }
-        val ticket = generation.get()
-        val stored = withContext(Dispatchers.IO) {
-            gate.withLock {
-                if (ticket != generation.get()) {
-                    null
-                } else {
-                    StoredHome(
-                        place = repository.selectedPlace(),
-                        saved = repository.savedPlaces(),
-                        snapshot = repository.snapshot(),
-                        units = repository.displayUnits(),
-                        settings = repository.homeSettings(),
-                    )
+            ensureExtended()
+            readDevice()
+            val indexDeferred = async(Dispatchers.IO) {
+                context.assets.open("us_places.txt").use { UsPlaceIndex.load(it) }
+            }
+            val ticket = generation.get()
+            val stored = withContext(Dispatchers.IO) {
+                gate.withLock {
+                    if (ticket != generation.get()) {
+                        null
+                    } else {
+                        StoredHome(
+                            place = repository.selectedPlace(),
+                            saved = repository.savedPlaces(),
+                            snapshot = repository.snapshot(),
+                            units = repository.displayUnits(),
+                            settings = repository.homeSettings(),
+                        )
+                    }
                 }
             }
-        } ?: return@LaunchedEffect
-        if (ticket != generation.get()) return@LaunchedEffect
-        place = stored.place
-        saved = stored.saved
-        snapshot = stored.snapshot
-        units = stored.units
-        settings = stored.settings
-        if (stored.place == null) {
-            showCities = true
-            if (widgetsPlaced(context)) WidgetRefresh.startSeek(context)
-            return@LaunchedEffect
-        }
-        refreshing = true
-        val loaded = withContext(Dispatchers.IO) {
-            gate.withLock {
-                if (ticket != generation.get()) {
-                    null
+            if (stored != null && ticket == generation.get()) {
+                place = stored.place
+                saved = stored.saved
+                snapshot = stored.snapshot
+                units = stored.units
+                settings = stored.settings
+                onTheme(stored.settings.themeMode, stored.settings.dynamicColor)
+                placeResolved = true
+                if (stored.place == null) {
+                    showCities = true
+                    if (widgetsPlaced(context)) WidgetRefresh.startSeek(context)
                 } else {
-                    repository.load() to repository.selectedPlace()
+                    refreshing = true
+                    val loaded = withContext(Dispatchers.IO) {
+                        gate.withLock {
+                            if (ticket != generation.get()) {
+                                null
+                            } else {
+                                repository.load() to repository.selectedPlace()
+                            }
+                        }
+                    }
+                    if (loaded != null && ticket == generation.get()) {
+                        apply(loaded.first, loaded.second)
+                    }
+                    if (ticket == generation.get()) refreshing = false
                 }
+            } else {
+                placeResolved = true
             }
-        }
-        if (loaded != null && ticket == generation.get()) {
-            apply(loaded.first, loaded.second)
-        }
-        if (ticket == generation.get()) refreshing = false
+            placeIndex = indexDeferred.await()
         } finally {
+            placeResolved = true
             startupFinished = true
         }
     }
@@ -531,17 +545,22 @@ fun HomeScreen(repository: WeatherRepository) {
                 selectedAlertId = ranked.firstOrNull()?.id
             }
         },
-        onSelectAlert = { selectedAlertId = it },
+        onSelectAlert = { id ->
+            selectedAlertId = if (selectedAlertId == id) null else id
+        },
         onCloseAlerts = ::closeAlert,
         showSettings = showSettings,
         onOpenSettings = { showSettings = true },
         onCloseSettings = { showSettings = false },
         onSettings = { updated ->
+            val themeChanged = updated.themeMode != settings.themeMode || updated.dynamicColor != settings.dynamicColor
             settings = updated
+            onTheme(updated.themeMode, updated.dynamicColor)
             scope.launch {
                 withContext(Dispatchers.IO) {
                     gate.withLock { repository.setHomeSettings(updated) }
                 }
+                if (themeChanged) updateWeatherWidgets(context)
             }
         },
         onUnits = { updated ->
@@ -559,18 +578,22 @@ fun HomeScreen(repository: WeatherRepository) {
             target?.let(::selectPlace)
         },
         onReset = {
-            settings = HomeSettings()
+            val defaults = HomeSettings()
+            settings = defaults
             units = DisplayUnits()
+            onTheme(defaults.themeMode, defaults.dynamicColor)
             scope.launch {
                 withContext(Dispatchers.IO) {
                     gate.withLock {
-                        repository.setHomeSettings(HomeSettings())
+                        repository.setHomeSettings(defaults)
                         repository.setDisplayUnits(DisplayUnits())
                     }
                 }
+                updateWeatherWidgets(context)
             }
         },
         showCities = showCities,
+        placeResolved = placeResolved,
         onOpenCities = {
             status = null
             showCities = true
@@ -646,6 +669,7 @@ private fun HomeContent(
         suggestNearest: Boolean = false,
         onUpdateClosest: () -> Unit = {},
         showCities: Boolean,
+    placeResolved: Boolean = true,
     onOpenCities: () -> Unit,
     cities: @Composable () -> Unit,
 ) {
@@ -701,6 +725,7 @@ private fun HomeContent(
         LocalContentColor provides MaterialTheme.colorScheme.onSurface,
     ) {
         Box(Modifier.fillMaxSize().background(palette.page)) {
+            if (!placeResolved && place == null) return@Box
             PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = onRefresh,
@@ -711,6 +736,27 @@ private fun HomeContent(
             ) {
                 val paneOpen = selected != null || showAlertList || showSettings || showCities
                 when {
+                    paneOpen && (showAlertList || selected != null) -> Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(Dimens.screenPadding),
+                    ) {
+                        if (showAlertList) {
+                            AlertList(
+                                alerts = snapshot?.alerts.orEmpty(),
+                                expandedId = selectedAlertId,
+                                onSelect = onSelectAlert,
+                                onBack = onCloseAlerts,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else if (selected != null) {
+                            AlertDetail(
+                                selected,
+                                onCloseAlerts,
+                                Modifier.verticalScroll(rememberScrollState()),
+                            )
+                        }
+                    }
                     paneOpen -> Column(
                         Modifier
                             .fillMaxSize()
@@ -718,8 +764,6 @@ private fun HomeContent(
                             .padding(Dimens.screenPadding),
                     ) {
                         when {
-                            selected != null -> AlertDetail(selected, onCloseAlerts)
-                            showAlertList -> AlertList(snapshot?.alerts.orEmpty(), onSelectAlert, onCloseAlerts)
                             showSettings -> SettingsPane(
                                 settings = settings,
                                 onSettings = onSettings,

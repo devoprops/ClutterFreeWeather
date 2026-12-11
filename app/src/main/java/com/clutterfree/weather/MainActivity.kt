@@ -24,6 +24,7 @@ import com.clutterfree.weather.data.NwsWeatherRepository
 import com.clutterfree.weather.ui.home.HomeScreen
 import com.clutterfree.weather.ui.theme.ClutterFreeWeatherTheme
 import com.clutterfree.weather.ui.theme.Dimens
+import com.clutterfree.weather.weather.ThemeMode
 import com.devoprop.clutterfreeweather.R
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
@@ -45,15 +46,27 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var updateReady by mutableStateOf(false)
+    private var themeMode by mutableStateOf(ThemeMode.SYSTEM)
+    private var dynamicColor by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val stored = repository.homeSettings()
+        themeMode = stored.themeMode
+        dynamicColor = stored.dynamicColor
         appUpdateManager.registerListener(installListener)
         setContent {
-            ClutterFreeWeatherTheme {
+            ClutterFreeWeatherTheme(themeMode = themeMode, dynamicColor = dynamicColor) {
                 Box(Modifier.fillMaxSize()) {
-                    HomeScreen(repository)
+                    HomeScreen(
+                        repository = repository,
+                        initialSettings = stored,
+                        onTheme = { mode, wallpaper ->
+                            themeMode = mode
+                            dynamicColor = wallpaper
+                        },
+                    )
                     if (updateReady) {
                         Snackbar(
                             modifier = Modifier

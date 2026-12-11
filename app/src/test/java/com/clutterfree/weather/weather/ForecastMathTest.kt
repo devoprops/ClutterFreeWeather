@@ -144,6 +144,23 @@ class ForecastMathTest {
     }
 
     @Test
+    fun seasonMarkerUsesTheCityDateNotTheUtcDate() {
+        val chicago = ZoneId.of("America/Chicago")
+        val newYork = ZoneId.of("America/New_York")
+        val losAngeles = ZoneId.of("America/Los_Angeles")
+
+        assertEquals(SeasonMarker.SPRING_EQUINOX, seasonMarker(LocalDate.of(2026, 3, 20), chicago))
+        assertNull(seasonMarker(LocalDate.of(2026, 3, 21), chicago))
+        assertEquals(SeasonMarker.SUMMER_SOLSTICE, seasonMarker(LocalDate.of(2025, 6, 20), newYork))
+        assertNull(seasonMarker(LocalDate.of(2025, 6, 21), newYork))
+        assertEquals(SeasonMarker.FALL_EQUINOX, seasonMarker(LocalDate.of(2026, 9, 22), chicago))
+        assertNull(seasonMarker(LocalDate.of(2026, 9, 23), chicago))
+        assertEquals(SeasonMarker.WINTER_SOLSTICE, seasonMarker(LocalDate.of(2026, 12, 21), losAngeles))
+        assertEquals(SeasonMarker.WINTER_SOLSTICE, seasonMarker(LocalDate.of(2027, 12, 21), newYork))
+        assertNull(seasonMarker(LocalDate.of(2027, 12, 22), newYork))
+    }
+
+    @Test
     fun moonIconsFollowTheGeometricPhaseAndPrincipalNamesLastOneDay() {
         val zone = ZoneId.of("America/Chicago")
         val newMoon = Instant.parse("2026-11-09T07:02:00Z")
@@ -228,16 +245,43 @@ class ForecastMathTest {
     }
 
     @Test
-    fun alertsSortBySeverity() {
+    fun alertsSortBySeverityThenMostRecent() {
+        val older = Instant.parse("2026-11-20T12:00:00Z")
+        val newer = Instant.parse("2026-11-21T12:00:00Z")
         val ranked = rankedAlerts(
             listOf(
-                alert("minor", "Minor"),
-                alert("extreme", "Extreme"),
+                alert("minor", "Minor", newer),
+                alert("old", "Extreme", older),
+                alert("new", "Extreme", newer),
                 alert("severe", "Severe"),
             ),
         )
 
-        assertEquals(listOf("Extreme", "Severe", "Minor"), ranked.map { it.severity })
+        assertEquals(listOf("new", "old", "severe", "minor"), ranked.map { it.id })
+    }
+
+    @Test
+    fun alertsPutAWarningAheadOfANewerAdvisory() {
+        val older = Instant.parse("2026-11-20T12:00:00Z")
+        val newer = Instant.parse("2026-11-21T12:00:00Z")
+        val ranked = rankedAlerts(
+            listOf(
+                WeatherAlert("advisory", "Wind Advisory", "Minor", null, newer, null, null, "Stay indoors."),
+                WeatherAlert("plain", "Tornado Warning", "Extreme", "Tornado Warning", newer, null, null, "Take cover."),
+                WeatherAlert(
+                    "emergency",
+                    "Tornado Warning",
+                    "Extreme",
+                    "Tornado Emergency",
+                    older,
+                    null,
+                    null,
+                    "This is a tornado emergency.",
+                ),
+            ),
+        )
+
+        assertEquals(listOf("emergency", "plain", "advisory"), ranked.map { it.id })
     }
 
     @Test

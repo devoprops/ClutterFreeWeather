@@ -62,6 +62,7 @@
     <string name="readout_dewpoint">Dew %1$s</string>
     <string name="weather_alert">Weather alert</string>
     <string name="alert_count">%1$d alerts</string>
+    <string name="alert_more">…</string>
     <string name="alert_instruction">Instruction</string>
     <string name="alert_mark_advisory">Advisory</string>
     <string name="alert_mark_watch">Watch</string>
@@ -69,6 +70,11 @@
     <string name="alert_mark_tornado">Tornado emergency</string>
     <string name="back">Back</string>
     <string name="settings">Settings</string>
+    <string name="settings_app_theme">App theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_wallpaper">Use wallpaper colors</string>
     <string name="refresh">Refresh</string>
     <string name="weather_icon">Weather</string>
     <string name="settings_cards">Cards</string>
@@ -115,7 +121,7 @@
     <string name="privacy_policy">Privacy policy</string>
     <string name="reset_defaults">Reset to defaults</string>
     <string name="reset_title">Reset settings?</string>
-    <string name="reset_message">Units, tab order, graphs, details, layout, and the closer-city suggestion go back to their defaults. Saved cities stay.</string>
+    <string name="reset_message">Theme, units, tab order, graphs, details, layout, and the closer-city suggestion go back to their defaults. Saved cities stay.</string>
     <string name="reset_confirm">Reset</string>
     <string name="cancel">Cancel</string>
     <string name="reorder_city">Drag to reorder %1$s</string>
@@ -127,6 +133,10 @@
     <string name="moon_waning_gibbous">Waning gibbous</string>
     <string name="moon_last_quarter">Last quarter</string>
     <string name="moon_waning_crescent">Waning crescent</string>
+    <string name="season_spring_equinox">Spring equinox</string>
+    <string name="season_summer_solstice">Summer solstice</string>
+    <string name="season_fall_equinox">Fall equinox</string>
+    <string name="season_winter_solstice">Winter solstice</string>
     <string name="widget_name">Current weather</string>
     <string name="widget_description">Current conditions and the next two hours for your saved city.</string>
     <string name="widget_empty">Open the app and choose a city.</string>

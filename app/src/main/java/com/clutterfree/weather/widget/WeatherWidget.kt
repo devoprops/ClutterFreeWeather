@@ -1,7 +1,6 @@
 package com.clutterfree.weather.widget
 
 import android.appwidget.AppWidgetManager
-import android.os.Build
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -11,8 +10,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.TypedValue
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,7 +25,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.currentState
-import androidx.glance.action.actionStartActivity
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -65,6 +62,8 @@ import com.clutterfree.weather.ui.DateFormats
 import com.clutterfree.weather.ui.conditionString
 import com.clutterfree.weather.ui.theme.Dimens
 import com.clutterfree.weather.ui.theme.WeatherColors
+import com.clutterfree.weather.ui.theme.appColorSchemes
+import com.clutterfree.weather.weather.ThemeMode
 import com.clutterfree.weather.weather.AlertMark
 import com.clutterfree.weather.weather.AppConfig
 import com.clutterfree.weather.weather.DisplayUnits
@@ -221,12 +220,14 @@ private fun widgetPlaced(context: Context) {
 @Composable
 private fun WidgetTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        dynamicDarkColorScheme(context)
-    } else {
-        darkColorScheme()
+    val home = WeatherStore(context.filesDir).readHome()
+    val (light, dark) = appColorSchemes(context, home.dynamicColor)
+    val colors = when (home.themeMode) {
+        ThemeMode.SYSTEM -> ColorProviders(light, dark)
+        ThemeMode.LIGHT -> ColorProviders(light)
+        ThemeMode.DARK -> ColorProviders(dark)
     }
-    GlanceTheme(colors = ColorProviders(scheme), content = content)
+    GlanceTheme(colors = colors, content = content)
 }
 
 private fun widgetRemoved(context: Context) {
@@ -270,9 +271,17 @@ private fun WidgetShell(alert: AlertMark?, content: @Composable () -> Unit) {
     Box(
         GlanceModifier
             .fillMaxSize()
-            .background(ColorProvider(R.color.widget_background))
+            .background(GlanceTheme.colors.widgetBackground)
             .cornerRadius(Dimens.dayCorner)
-            .clickable(actionStartActivity<MainActivity>())
+            .clickable(
+                actionStartActivity(
+                    Intent(LocalContext.current, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    },
+                ),
+            )
             .padding(Dimens.cardPadding),
     ) {
         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
@@ -486,7 +495,7 @@ private fun DetailPane(
     val summary = listOfNotNull(condition, range).joinToString("  ")
     Column(
         modifier
-            .background(ColorProvider(R.color.widget_pane))
+            .background(GlanceTheme.colors.secondaryContainer)
             .cornerRadius(Dimens.hourCorner)
             .padding(Dimens.hourPanelPadding),
         verticalAlignment = Alignment.CenterVertically,

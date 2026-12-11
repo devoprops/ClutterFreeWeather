@@ -5,6 +5,7 @@ import com.clutterfree.weather.weather.ForecastPeriod
 import com.clutterfree.weather.weather.GraphSettings
 import com.clutterfree.weather.weather.HomeCard
 import com.clutterfree.weather.weather.HomeSettings
+import com.clutterfree.weather.weather.ThemeMode
 import com.clutterfree.weather.weather.Place
 import com.clutterfree.weather.weather.WeatherSnapshot
 import org.junit.Assert.assertEquals
@@ -194,6 +195,24 @@ class WeatherStoreTest {
         assertNull(period.dewpointCelsius)
         assertNull(period.detailedForecast)
         assertEquals(3, store.readHome().extendedVisibleDays)
+    }
+
+    @Test
+    fun themeDefaultsToSystemAndWallpaperColors() {
+        val directory = Files.createTempDirectory("weather-store-theme").toFile()
+        java.io.File(directory, "place.json").writeText(
+            """{"home": {"suggestClosest": false}, "place": null}""",
+        )
+        val store = WeatherStore(directory)
+        val home = store.readHome()
+        assertEquals(ThemeMode.SYSTEM, home.themeMode)
+        assertTrue(home.dynamicColor)
+        assertFalse(home.suggestClosest)
+
+        store.writeHome(home.copy(themeMode = ThemeMode.DARK, dynamicColor = false))
+        val saved = store.readHome()
+        assertEquals(ThemeMode.DARK, saved.themeMode)
+        assertFalse(saved.dynamicColor)
     }
 
     private fun place(name: String) = Place(
